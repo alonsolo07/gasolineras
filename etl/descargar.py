@@ -35,9 +35,11 @@ def num(txt):
     return float(txt) if txt else None
 
 
-def descargar(reintentos=4):
+def descargar(reintentos=6):
     req = urllib.request.Request(URL, headers={
-        "Accept": "application/json",
+        "Accept": "application/json, text/plain, */*",
+        "Accept-Language": "es-ES,es;q=0.9",
+        "Referer": "https://geoportalgasolineras.es/",
         "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
                       "(KHTML, like Gecko) Chrome/126.0 Safari/537.36",
     })
@@ -48,7 +50,7 @@ def descargar(reintentos=4):
         except Exception as ex:
             if i == reintentos - 1:
                 raise
-            espera = 15 * (i + 1)
+            espera = 20 * (i + 1)
             print(f"Intento {i + 1} fallido ({ex}); reintento en {espera} s", file=sys.stderr)
             time.sleep(espera)
 
