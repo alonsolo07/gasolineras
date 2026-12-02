@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1565c0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gasolineras">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Gasolineras</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  html, body, #map { height: 100%; margin: 0; }
+  body { font: 14px system-ui, sans-serif; color: #222; }
+  #panel { position: absolute; top: 10px; left: 10px; z-index: 1000; width: 320px;
+    max-height: calc(100% - 20px); display: flex; flex-direction: column;
+    background: #fff; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.3); overflow: hidden; }
+  #cab { padding: 10px 12px 8px; border-bottom: 1px solid #eee; }
+  select, input { font: inherit; box-sizing: border-box; }
+  #producto { width: 100%; padding: 4px; }
+  #tabs { display: flex; gap: 6px; margin-top: 8px; }
+  #tabs button { flex: 1; padding: 6px; border: 1px solid #c5ccd6; background: #f6f8fa;
+    border-radius: 6px; cursor: pointer; font: inherit; }
+  #tabs button.on { background: #1565c0; border-color: #1565c0; color: #fff; font-weight: 600; }
+  #cuerpo { overflow-y: auto; }
+  #formRuta { padding: 10px 12px; border-bottom: 1px solid #eee; display: grid; gap: 6px; }
+  #formRuta input { width: 100%; padding: 5px 6px; border: 1px solid #c5ccd6; border-radius: 5px; }
+  #formRuta label { font-size: 12px; color: #555; display: block; }
+  .fila2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #calcular { padding: 8px; border: 0; border-radius: 6px; background: #1565c0; color: #fff;
+    font: inherit; font-weight: 600; cursor: pointer; }
+  #calcular:disabled { background: #8aa8cf; cursor: wait; }
+  #estado { font-size: 12px; color: #555; min-height: 1em; }
+  #estado.err { color: #c62828; }
+  .leyenda { display: flex; margin-top: 8px; }
+  .leyenda span { flex: 1; height: 8px; }
+  #rango { display: flex; justify-content: space-between; font-size: 12px; color: #555; margin-top: 2px; }
+  #resumen { padding: 8px 12px; background: #f1f7ee; border-bottom: 1px solid #dbe8d3; font-size: 13px; }
+  #resumen:empty { display: none; }
+  #titulo { padding: 8px 12px 4px; font-weight: 600; }
+  #lista { list-style: none; margin: 0; padding: 0 0 4px; }
+  #lista li { display: flex; align-items: center; gap: 8px; padding: 7px 12px; cursor: pointer;
+    border-left: 4px solid transparent; }
+  #lista li:hover { background: #f3f6fb; }
+  #lista li.activa { background: #e3effd; border-left-color: #1565c0; }
+  .pos { width: 18px; text-align: right; color: #888; font-size: 12px; }
+  .dato { flex: 1; min-width: 0; }
+  .dato b, .dato small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dato small { color: #666; }
+  .precio { font-weight: 700; white-space: nowrap; text-align: right; }
+  .precio small { display: block; font-weight: 400; color: #666; font-size: 11px; }
+  .badge { font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 8px; margin-left: 4px;
+    background: #fff3cd; color: #7a5c00; vertical-align: 1px; }
+  .badge.rec { background: #1565c0; color: #fff; }
+  .ahorro { color: #2e7d32; }
+  #vacio { padding: 8px 12px; color: #777; cursor: default; }
+  #pie { padding: 6px 12px; font-size: 11px; color: #777; border-top: 1px solid #eee; }
+  .pin { width: 24px; height: 24px; line-height: 24px; border-radius: 50%; text-align: center;
+    background: #1565c0; color: #fff; font-weight: 700; border: 2px solid #fff;
+    box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+  .pin.b { background: #c62828; }
+  .gm { display: inline-block; margin-top: 6px; }
+  #cab { position: relative; }
+  #plegar { display: none; width: 100%; height: 22px; margin: -8px 0 2px; padding: 0; border: 0;
+    background: none; cursor: pointer; }
+  #plegar::before { content: ""; display: block; width: 44px; height: 5px; border-radius: 3px;
+    background: #c5ccd6; margin: 0 auto; }
+  .conBoton { display: flex; gap: 6px; }
+  .conBoton input { flex: 1; min-width: 0; }
+  #miPos { padding: 0 8px; border: 1px solid #c5ccd6; border-radius: 5px; background: #f6f8fa; cursor: pointer; white-space: nowrap; }
+  .ubic { width: 34px; height: 34px; background: #fff; border: 2px solid rgba(0,0,0,.25);
+    border-radius: 4px; font-size: 18px; cursor: pointer; padding: 0; }
+  #toast { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 3000;
+    background: #333; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13px;
+    max-width: 90%; display: none; }
+  @media (max-width: 700px) {
+    #panel { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-height: 55vh;
+      border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+    #plegar { display: block; }
+    #panel.plegado #cuerpo, #panel.plegado #pie { display: none; }
+    input, select, button { font-size: 16px !important; }
+    #lista li { padding: 10px 12px; }
+    #formRuta { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="panel">
+  <div id="cab">
+    <button id="plegar" aria-label="Mostrar u ocultar el panel"></button>
+    <select id="producto">
+      <option value="g95">Gasolina 95</option>
+      <option value="g98">Gasolina 98</option>
+      <option value="ga" selected>Gasóleo A</option>
+      <option value="gb">Gasóleo B</option>
+    </select>
+    <div id="tabs">
+      <button id="tabVista" class="on">A la vista</button>
+      <button id="tabRuta">Mi ruta</button>
+    </div>
+    <div class="leyenda" id="leyenda"></div>
+    <div id="rango"><span id="min"></span><span id="max"></span></div>
+  </div>
+
+  <div id="cuerpo">
+    <div id="formRuta" hidden>
+      <div>
+        <label for="enlace">Enlace de Google Maps (opcional)</label>
+        <input id="enlace" placeholder="Pega aquí un enlace largo de ruta de Google Maps">
+      </div>
+      <div>
+        <label for="origen">Origen</label>
+        <div class="conBoton">
+          <input id="origen" placeholder="Ciudad, dirección o lat,lon">
+          <button type="button" id="miPos" title="Usar mi ubicación">📍 Aquí</button>
+        </div>
+      </div>
+      <div>
+        <label for="destino">Destino</label>
+        <input id="destino" placeholder="Ciudad, dirección o lat,lon">
+      </div>
+      <div class="fila2">
+        <div><label for="litros">Litros a repostar</label><input id="litros" type="number" min="1" value="40"></div>
+        <div><label for="consumo">Consumo (l/100 km)</label><input id="consumo" type="number" min="1" step="0.1" value="6.5"></div>
+        <div><label for="corredor">Desvío máx. (km)</label><input id="corredor" type="number" min="1" max="30" value="6"></div>
+        <div><label for="eurh">Valoro mi tiempo (€/h)</label><input id="eurh" type="number" min="0" value="0"></div>
+      </div>
+      <button id="calcular">Calcular la mejor gasolinera</button>
+      <div id="estado"></div>
+    </div>
+
+    <div id="resumen"></div>
+    <div id="titulo">Las 10 más baratas a la vista</div>
+    <ul id="lista"></ul>
+  </div>
+  <div id="pie"></div>
+</div>
+<div id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const COLORES = ["#1a9850", "#91cf60", "#fee08b", "#fc8d59", "#d73027"];
+const TOP = 10;                     // lista "a la vista"
+const TOP_RUTA = 6;                 // lista de recomendadas en ruta
+const MARGEN_PANEL = 360;           // px que tapa el panel por la izquierda
+const OSRM = "https://router.project-osrm.org/route/v1/driving";
+const NOMINATIM = "https://nominatim.openstreetmap.org/search";
+const RAD = Math.PI / 180;
+const movil = () => window.matchMedia("(max-width: 700px)").matches;
+function pad() {                    // zona del mapa que no tapa el panel
+  if (movil()) return { tl: [20, 20], br: [20, document.getElementById("panel").offsetHeight + 20] };
+  return { tl: [MARGEN_PANEL, 20], br: [20, 20] };
+}
+function plegar(v) { document.getElementById("panel").classList.toggle("plegado", v); }
+
+const map = L.map("map", { preferCanvas: true, zoomControl: false }).setView([40.2, -3.7], 6);
+L.control.zoom({ position: "topright" }).addTo(map);
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19,
+  attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Rutas: OSRM · Datos: MITECO'
+}).addTo(map);
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const eur = n => n.toLocaleString("es", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+const p3 = p => p.toFixed(3).replace(".", ",");
+const km1 = n => n.toLocaleString("es", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const pausa = ms => new Promise(r => setTimeout(r, ms));
+function hm(min) { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? `${h} h ${m} min` : `${m} min`; }
+
+let estaciones = [];
+let modo = "vista";                          // "vista" | "ruta"
+const capaRuta = L.layerGroup().addTo(map);  // línea de la ruta, A y B
+const capa = L.layerGroup().addTo(map);      // puntos de gasolineras
+const capaCand = L.layerGroup().addTo(map);  // candidatas evaluadas en ruta
+const capaSel = L.layerGroup().addTo(map);   // seleccionada
+let selId = null, congelarLista = false;
+let ruta = null;                             // ruta calculada
+let resultados = new Map();                  // id -> evaluación de la última búsqueda
+const cacheDesvio = new Map();               // id -> {extraKm, extraMin} (por ruta)
+const cacheGeo = new Map();
+
+const prodActual = () => $("producto").value;
+
+/* ---------- utilidades de color ---------- */
+function cortes(valores) {
+  const v = [...valores].sort((a, b) => a - b);
+  return [0.2, 0.4, 0.6, 0.8].map(q => v[Math.floor(q * (v.length - 1))]);
+}
+const color = (p, c) => { let i = 0; while (i < c.length && p > c[i]) i++; return COLORES[i]; };
+function leyenda(c) {
+  $("leyenda").innerHTML = COLORES.map(k => `<span style="background:${k}"></span>`).join("");
+  $("min").textContent = c[0].toFixed(3) + " €";
+  $("max").textContent = c[3].toFixed(3) + " €";
+}
+
+/* ---------- selección y popup ---------- */
+function enlaceGoogle(e) {
+  const o = ruta.A, d = ruta.B;
+  return `https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lon}&destination=${d.lat},${d.lon}` +
+         `&waypoints=${e.lat},${e.lon}&travelmode=driving`;
+}
+function popupHtml(e, prod) {
+  let h = `<b>${esc(e.rotulo)}</b><br>${esc(e.dir)}, ${esc(e.mun)}<br>` +
+          `<b>${e[prod].toFixed(3)} €/l</b><br><small>${esc(e.horario)}</small>`;
+  if (modo === "ruta" && ruta) {
+    const r = resultados.get(e.id);
+    if (r) h += `<br><small>Desvío: +${km1(r.extraKm)} km · +${Math.round(r.extraMin)} min` +
+                `${r.aprox ? " (estimado)" : ""}<br>Coste del repostaje: <b>${eur(r.coste)}</b></small>`;
+    h += `<br><a class="gm" href="${enlaceGoogle(e)}" target="_blank" rel="noopener">Abrir ruta con esta parada en Google Maps</a>`;
+  }
+  return h;
+}
+
+function seleccionar(e, { desdeLista = false } = {}) {
+  const prod = prodActual();
+  capaSel.clearLayers();
+  selId = e.id;
+  const anillo = L.circleMarker([e.lat, e.lon], {
+    radius: 14, color: "#1565c0", weight: 3, fillColor: "#1565c0", fillOpacity: 0.2
+  }).addTo(capaSel);
+  if (desdeLista && movil()) plegar(true);   // en el móvil, esconde la lista para ver el mapa
+  const pd = pad();
+  anillo.bindPopup(popupHtml(e, prod), {
+    autoPanPaddingTopLeft: pd.tl, autoPanPaddingBottomRight: pd.br, offset: [0, -8]
+  });
+  anillo.on("popupclose", () => {
+    if (selId === e.id) { selId = null; capaSel.clearLayers(); marcarActiva(); }
+  });
+  congelarLista = true;
+  setTimeout(() => { congelarLista = false; }, 700);
+  map.panInside([e.lat, e.lon], { paddingTopLeft: pd.tl, paddingBottomRight: pd.br });
+  anillo.openPopup();
+  marcarActiva(!desdeLista);
+}
+function marcarActiva(scroll) {
+  document.querySelectorAll("#lista li[data-id]").forEach(li => {
+    const on = li.dataset.id === selId;
+    li.classList.toggle("activa", on);
+    if (on && scroll) li.scrollIntoView({ block: "nearest" });
+  });
+}
+
+/* ---------- modo "a la vista" ---------- */
+function pintarLista(visibles, prod, c) {
+  const top = [...visibles].sort((a, b) => a[prod] - b[prod]).slice(0, TOP);
+  $("titulo").textContent = `Las ${Math.min(TOP, top.length)} más baratas a la vista`;
+  $("lista").innerHTML = top.map((e, i) => `
+    <li data-id="${esc(e.id)}">
+      <span class="pos">${i + 1}</span>
+      <span class="dato"><b>${esc(e.rotulo)}</b><small>${esc(e.mun)} · ${esc(e.dir)}</small></span>
+      <span class="precio" style="color:${color(e[prod], c)}">${e[prod].toFixed(3)} €</span>
+    </li>`).join("");
+  document.querySelectorAll("#lista li").forEach((li, i) =>
+    li.onclick = () => seleccionar(top[i], { desdeLista: true }));
+  marcarActiva(false);
+}
+function pintar() {
+  if (modo !== "vista") return;
+  const prod = prodActual();
+  const b = map.getBounds();
+  const visibles = estaciones.filter(e => e[prod] != null && b.contains([e.lat, e.lon]));
+  capa.clearLayers();
+  $("pie").textContent = `${visibles.length.toLocaleString("es")} gasolineras a la vista`;
+  if (!visibles.length) {
+    $("lista").innerHTML = '<li id="vacio">No hay gasolineras en esta zona</li>';
+    return;
+  }
+  const c = cortes(visibles.map(e => e[prod]));
+  const grande = map.getZoom() > 11;
+  for (const e of visibles) {
+    L.circleMarker([e.lat, e.lon], {
+      radius: grande ? 6 : 3, stroke: false, fillColor: color(e[prod], c), fillOpacity: 0.9
+    }).on("click", () => seleccionar(e)).addTo(capa);
+  }
+  leyenda(c);
+  if (!congelarLista) pintarLista(visibles, prod, c);
+  else marcarActiva(false);
+}
+
+/* ---------- geocodificación y enlaces de Google Maps ---------- */
+async function geocodificar(txt) {
+  const m = txt.match(/^\s*(-?\d+(?:[.,]\d+)?)\s*[,;]\s*(-?\d+(?:[.,]\d+)?)\s*$/);
+  if (m) return { lat: +m[1].replace(",", "."), lon: +m[2].replace(",", "."), nombre: txt.trim() };
+  const k = txt.trim().toLowerCase();
+  if (cacheGeo.has(k)) return cacheGeo.get(k);
+  const r = await fetch(`${NOMINATIM}?format=jsonv2&limit=1&countrycodes=es&accept-language=es&q=${encodeURIComponent(txt)}`);
+  if (!r.ok) throw new Error("el buscador de direcciones no responde");
+  const j = await r.json();
+  if (!j.length) throw new Error(`no encuentro «${txt}»`);
+  const res = { lat: +j[0].lat, lon: +j[0].lon, nombre: j[0].display_name };
+  cacheGeo.set(k, res);
+  return res;
+}
+function leerEnlaceGoogle(texto) {
+  try {
+    const u = new URL(texto.trim());
+    if (/goo\.gl$|g\.co$/.test(u.hostname)) return { corto: true };
+    if (!/google\./.test(u.hostname)) return null;
+    const m = u.pathname.match(/\/maps\/dir\/(.+)/);
+    if (m) {
+      const partes = m[1].split("/")
+        .filter(p => p && !p.startsWith("@") && !p.startsWith("data="))
+        .map(p => decodeURIComponent(p.replace(/\+/g, " ")));
+      if (partes.length >= 2) return { origen: partes[0], destino: partes[partes.length - 1] };
+    }
+    const o = u.searchParams.get("origin"), d = u.searchParams.get("destination");
+    if (o && d) return { origen: o, destino: d };
+  } catch (_) {}
+  return null;
+}
+function estado(txt, error = false) {
+  $("estado").textContent = txt;
+  $("estado").classList.toggle("err", error);
+}
+
+/* ---------- rutas (OSRM) ---------- */
+async function osrm(coords, completa) {
+  const url = `${OSRM}/${coords.map(c => c[0] + "," + c[1]).join(";")}?overview=${completa ? "full" : "false"}&geometries=geojson`;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("el servicio de rutas no responde");
+  const j = await r.json();
+  if (j.code !== "Ok") throw new Error("no hay ruta por carretera entre esos puntos");
+  return j.routes[0];
+}
+
+function prepararRuta(A, B, r) {
+  const geo = r.geometry.coordinates;                       // [lon, lat]
+  const lat0 = (A.lat + B.lat) / 2;
+  const kx = 111.32 * Math.cos(lat0 * RAD), ky = 110.57;
+  const X = [], Y = [], cum = [];
+  let ult = null, acc = 0;
+  geo.forEach(([lon, lat], i) => {
+    const x = lon * kx, y = lat * ky;
+    if (ult && Math.hypot(x - ult.x, y - ult.y) < 0.25 && i < geo.length - 1) return;
+    if (ult) acc += Math.hypot(x - ult.x, y - ult.y);
+    ult = { x, y };
+    X.push(x); Y.push(y); cum.push(acc);
+  });
+  const lats = geo.map(g => g[1]), lons = geo.map(g => g[0]);
+  ruta = {
+    A, B, kx, ky, X, Y, cum, totalPlano: acc,
+    metros: r.distance, seg: r.duration,
+    latlngs: geo.map(([lon, lat]) => [lat, lon]),
+    bb: { s: Math.min(...lats), n: Math.max(...lats), w: Math.min(...lons), e: Math.max(...lons) }
+  };
+  cacheDesvio.clear();
+}
+function distARuta(lat, lon) {
+  const x = lon * ruta.kx, y = lat * ruta.ky;
+  let mejor = Infinity, along = 0;
+  for (let i = 0; i < ruta.X.length - 1; i++) {
+    const ax = ruta.X[i], ay = ruta.Y[i], dx = ruta.X[i + 1] - ax, dy = ruta.Y[i + 1] - ay;
+    const l2 = dx * dx + dy * dy;
+    let t = l2 ? ((x - ax) * dx + (y - ay) * dy) / l2 : 0;
+    t = Math.max(0, Math.min(1, t));
+    const d = Math.hypot(x - (ax + t * dx), y - (ay + t * dy));
+    if (d < mejor) { mejor = d; along = ruta.cum[i] + t * Math.sqrt(l2); }
+  }
+  return { d: mejor, along: along * (ruta.metros / 1000) / (ruta.totalPlano || 1) };
+}
+
+function dibujarRuta() {
+  capaRuta.clearLayers();
+  L.polyline(ruta.latlngs, { color: "#1565c0", weight: 5, opacity: 0.7 }).addTo(capaRuta);
+  const pin = (p, t, cls) => L.marker([p.lat, p.lon], {
+    icon: L.divIcon({ className: "", html: `<div class="pin ${cls}">${t}</div>`, iconSize: [24, 24], iconAnchor: [12, 12] }),
+    interactive: false
+  }).addTo(capaRuta);
+  pin(ruta.A, "A", ""); pin(ruta.B, "B", "b");
+}
+
+async function calcular() {
+  const o = $("origen").value.trim(), d = $("destino").value.trim();
+  if (!o || !d) { estado("Indica origen y destino.", true); return; }
+  $("calcular").disabled = true;
+  try {
+    estado("Buscando origen y destino…");
+    const A = await geocodificar(o);
+    if (!cacheGeo.has(d.toLowerCase())) await pausa(1100);   // Nominatim: máx. 1 petición/s
+    const B = await geocodificar(d);
+    estado("Calculando la ruta…");
+    const r = await osrm([[A.lon, A.lat], [B.lon, B.lat]], true);
+    prepararRuta(A, B, r);
+    dibujarRuta();
+    { const pd = pad(); map.fitBounds(L.polyline(ruta.latlngs).getBounds(), { paddingTopLeft: pd.tl, paddingBottomRight: pd.br }); }
+    await evaluar();
+    if (movil()) $("resumen").scrollIntoView({ block: "start", behavior: "smooth" });
+  } catch (err) {
+    estado("No se pudo calcular: " + err.message, true);
+  } finally {
+    $("calcular").disabled = false;
+  }
+}
+
+/* ---------- recomendación ---------- */
+async function evaluar() {
+  if (!ruta) return;
+  const prod = prodActual();
+  const litros = +$("litros").value || 0, cons = +$("consumo").value || 0;
+  const maxD = +$("corredor").value || 6, eurH = +$("eurh").value || 0;
+  const { s, n, w, e } = ruta.bb;
+  const dLat = maxD / 110.57, dLon = maxD / ruta.kx;
+
+  // 1) Gasolineras dentro del corredor, con desvío estimado en línea recta
+  const corredor = [];
+  for (const st of estaciones) {
+    const p = st[prod];
+    if (p == null || st.lat < s - dLat || st.lat > n + dLat || st.lon < w - dLon || st.lon > e + dLon) continue;
+    const { d, along } = distARuta(st.lat, st.lon);
+    if (d > maxD) continue;
+    const extraKm = d < 0.15 ? 0 : 2 * d * 1.4;              // 1,4 = rodeo medio por carretera
+    corredor.push({ e: st, p, d, along, extraKm, extraMin: extraKm, aprox: true });
+  }
+  capa.clearLayers(); capaCand.clearLayers(); resultados = new Map();
+  if (!corredor.length) {
+    $("resumen").innerHTML = "";
+    $("titulo").textContent = "Gasolineras en tu ruta";
+    $("lista").innerHTML = '<li id="vacio">No hay gasolineras en ese corredor. Prueba con más desvío máximo.</li>';
+    estado("");
+    return;
+  }
+  const coste = c => litros * c.p + c.extraKm * cons / 100 * c.p + c.extraMin / 60 * eurH;
+  corredor.forEach(c => { c.coste = coste(c); });
+
+  // 2) Candidatas: mejores por coste estimado + las 3 más a mano + la más barata
+  const porCoste = [...corredor].sort((a, b) => a.coste - b.coste);
+  const cand = new Set(porCoste.slice(0, 12));
+  [...corredor].sort((a, b) => a.d - b.d).slice(0, 3).forEach(c => cand.add(c));
+  cand.add([...corredor].sort((a, b) => a.p - b.p)[0]);
+  const lista = [...cand];
+
+  // 3) Desvío real por carretera (A → gasolinera → B), con 3 peticiones en paralelo y caché
+  let hechas = 0, idx = 0;
+  const trabajar = async () => {
+    while (idx < lista.length) {
+      const c = lista[idx++];
+      const k = c.e.id;
+      if (!cacheDesvio.has(k)) {
+        try {
+          const r = await osrm([[ruta.A.lon, ruta.A.lat], [c.e.lon, c.e.lat], [ruta.B.lon, ruta.B.lat]], false);
+          cacheDesvio.set(k, {
+            extraKm: Math.max(0, (r.distance - ruta.metros) / 1000),
+            extraMin: Math.max(0, (r.duration - ruta.seg) / 60)
+          });
+        } catch (_) { cacheDesvio.set(k, null); }
+      }
+      const dv = cacheDesvio.get(k);
+      if (dv) { c.extraKm = dv.extraKm; c.extraMin = dv.extraMin; c.aprox = false; }
+      c.coste = coste(c);
+      estado(`Afinando desvíos reales… ${++hechas}/${lista.length}`);
+    }
+  };
+  await Promise.all([trabajar(), trabajar(), trabajar()]);
+  estado("");
+  lista.forEach(c => resultados.set(c.e.id, c));
+
+  // 4) Resultado
+  const orden = [...lista].sort((a, b) => a.coste - b.coste);
+  const mejor = orden[0];
+  const mano = [...lista].sort((a, b) => a.extraKm - b.extraKm || a.p - b.p)[0];
+  const barata = [...lista].sort((a, b) => a.p - b.p)[0];
+  pintarRecomendacion({ orden, mejor, mano, barata, litros, corredor, prod });
+}
+
+function pintarRecomendacion({ orden, mejor, mano, barata, litros, corredor, prod }) {
+  const c5 = cortes(corredor.map(c => c.p));
+  for (const c of corredor) {
+    L.circleMarker([c.e.lat, c.e.lon], { radius: 3, stroke: false, fillColor: color(c.p, c5), fillOpacity: 0.85 })
+      .on("click", () => seleccionar(c.e)).addTo(capa);
+  }
+  leyenda(c5);
+  for (const c of orden) {
+    const rec = c === mejor;
+    L.circleMarker([c.e.lat, c.e.lon], {
+      radius: rec ? 10 : 7, color: rec ? "#f9a825" : "#222", weight: rec ? 4 : 2,
+      fillColor: color(c.p, c5), fillOpacity: 1
+    }).on("click", () => seleccionar(c.e)).addTo(capaCand);
+  }
+
+  const kmRuta = ruta.metros / 1000, minRuta = ruta.seg / 60;
+  let txt = `<b>Ruta: ${km1(kmRuta)} km · ${hm(minRuta)}</b><br>` +
+    `Mejor opción para repostar ${litros} l: <b>${esc(mejor.e.rotulo)}</b> (${esc(mejor.e.mun)}) a ${p3(mejor.p)} €/l → <b>${eur(mejor.coste)}</b>` +
+    `, con ${mejor.extraKm < 0.15 ? "casi 0" : "+" + km1(mejor.extraKm)} km de desvío.`;
+  if (mejor === mano) {
+    txt += `<br>Es también la que menos te desvía: no compensa desviarse más.`;
+  } else {
+    const ah = mano.coste - mejor.coste;
+    txt += `<br>Frente a la más a mano (${esc(mano.e.rotulo)}, ${p3(mano.p)} €/l, ${eur(mano.coste)}) ahorras <b class="ahorro">${eur(ah)}</b>.`;
+  }
+  if (barata !== mejor) {
+    txt += `<br>La más barata (${esc(barata.e.rotulo)}, ${p3(barata.p)} €/l) te costaría ${eur(barata.coste)} por el desvío de +${km1(barata.extraKm)} km.`;
+  }
+  $("resumen").innerHTML = txt;
+
+  // Lista: las mejores por coste total + (si no entran) la más a mano y la más barata
+  const mostrar = orden.slice(0, TOP_RUTA);
+  [mano, barata].forEach(c => { if (!mostrar.includes(c)) mostrar.push(c); });
+  $("titulo").textContent = "Recomendadas para tu ruta";
+  $("lista").innerHTML = mostrar.map(c => {
+    const etiquetas = (c === mejor ? '<span class="badge rec">Recomendada</span>' : "") +
+      (c === mano && c !== mejor ? '<span class="badge">Más a mano</span>' : "") +
+      (c === barata && c !== mejor ? '<span class="badge">Más barata</span>' : "");
+    const dif = c.coste - mejor.coste;
+    const sub = `${esc(c.e.mun)} · km ${Math.round(c.along)} · ${c.extraKm < 0.15 ? "en ruta" : "+" + km1(c.extraKm) + " km"}` +
+                (c.extraKm >= 0.15 ? ` · +${Math.round(c.extraMin)} min` : "");
+    return `<li data-id="${esc(c.e.id)}">
+      <span class="pos">${orden.indexOf(c) + 1}</span>
+      <span class="dato"><b>${esc(c.e.rotulo)}${etiquetas}</b><small>${sub}</small></span>
+      <span class="precio">${eur(c.coste)}<small>${p3(c.p)} €/l${dif > 0.005 ? " · +" + eur(dif) : ""}</small></span>
+    </li>`;
+  }).join("");
+  document.querySelectorAll("#lista li").forEach((li, i) =>
+    li.onclick = () => seleccionar(mostrar[i].e, { desdeLista: true }));
+  $("pie").textContent = `${corredor.length} gasolineras a ≤ ${$("corredor").value} km de la ruta · ${orden.length} evaluadas`;
+  marcarActiva(false);
+}
+
+/* ---------- pestañas y eventos ---------- */
+function cambiarModo(m) {
+  modo = m;
+  $("tabVista").classList.toggle("on", m === "vista");
+  $("tabRuta").classList.toggle("on", m === "ruta");
+  $("formRuta").hidden = m !== "ruta";
+  capaSel.clearLayers(); capaCand.clearLayers(); capa.clearLayers(); selId = null;
+  if (m === "vista") {
+    capaRuta.clearLayers(); $("resumen").innerHTML = "";
+    pintar();
+  } else if (ruta) {
+    dibujarRuta(); evaluar();
+  } else {
+    $("resumen").innerHTML = "";
+    $("titulo").textContent = "Mi ruta";
+    $("lista").innerHTML = '<li id="vacio">Indica origen y destino para ver la gasolinera que más te conviene.</li>';
+    $("pie").textContent = "";
+  }
+}
+$("tabVista").onclick = () => cambiarModo("vista");
+$("tabRuta").onclick = () => cambiarModo("ruta");
+$("calcular").onclick = calcular;
+["origen", "destino"].forEach(id => $(id).addEventListener("keydown", ev => { if (ev.key === "Enter") calcular(); }));
+$("enlace").addEventListener("input", () => {
+  const txt = $("enlace").value;
+  if (!txt.trim()) return;
+  const r = leerEnlaceGoogle(txt);
+  if (!r) { estado("No reconozco ese enlace. Usa uno de Google Maps con «/maps/dir/».", true); return; }
+  if (r.corto) {
+    estado("Los enlaces cortos (maps.app.goo.gl) no se pueden leer desde el navegador. Ábrelo y copia la URL larga de la barra de direcciones.", true);
+    return;
+  }
+  $("origen").value = r.origen; $("destino").value = r.destino;
+  estado("Origen y destino rellenados desde Google Maps (se ignoran paradas intermedias).");
+});
+["litros", "consumo", "corredor", "eurh"].forEach(id =>
+  $(id).addEventListener("change", () => { if (modo === "ruta" && ruta) evaluar(); }));
+$("producto").onchange = () => {
+  capaSel.clearLayers(); selId = null;
+  if (modo === "ruta") { if (ruta) evaluar(); } else pintar();
+};
+map.on("moveend", pintar);
+
+/* ---------- ubicación y PWA ---------- */
+let toastT;
+function aviso(txt) {
+  const t = $("toast"); t.textContent = txt; t.style.display = "block";
+  clearTimeout(toastT); toastT = setTimeout(() => { t.style.display = "none"; }, 4500);
+}
+const capaYo = L.layerGroup().addTo(map);
+function ubicar(ok) {
+  if (!navigator.geolocation) { aviso("Tu navegador no ofrece ubicación."); return; }
+  navigator.geolocation.getCurrentPosition(
+    p => {
+      const ll = [p.coords.latitude, p.coords.longitude];
+      capaYo.clearLayers();
+      L.circleMarker(ll, { radius: 8, color: "#fff", weight: 3, fillColor: "#1e88e5", fillOpacity: 1, interactive: false }).addTo(capaYo);
+      ok(ll[0], ll[1]);
+    },
+    err => aviso(err.code === 1 ? "Permiso de ubicación denegado. Actívalo en los ajustes del navegador."
+                                : "No se pudo obtener tu ubicación."),
+    { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 });
+}
+const CtlUbic = L.Control.extend({
+  options: { position: "topright" },
+  onAdd() {
+    const b = L.DomUtil.create("button", "ubic");
+    b.textContent = "📍"; b.title = "Mi ubicación";
+    L.DomEvent.disableClickPropagation(b);
+    b.onclick = () => ubicar((lat, lon) => map.flyTo([lat, lon], Math.max(map.getZoom(), 12)));
+    return b;
+  }
+});
+new CtlUbic().addTo(map);
+$("miPos").onclick = () => ubicar((lat, lon) => {
+  $("origen").value = lat.toFixed(5) + ", " + lon.toFixed(5);
+  estado("Origen: tu ubicación actual.");
+});
+$("plegar").onclick = () => plegar(!$("panel").classList.contains("plegado"));
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
+fetch("data/gasolineras.json", { cache: "no-cache" }).then(r => r.json()).then(d => {
+  estaciones = d.estaciones;
+  $("pie").textContent = "Datos: " + d.fecha;
+  pintar();
+});
+</script>
+</body>
+</html>
