@@ -2,7 +2,7 @@ name: Actualizar precios y publicar
 
 on:
   schedule:
-    - cron: "7 * * * *"      # cada hora, al minuto 7
+  - cron: "*/5 * * * *"  
   workflow_dispatch:          # botón "Run workflow"
   push:
     branches: [main]
