@@ -1,4 +1,4 @@
-const VERSION = "gasolineras-v1";
+const VERSION = "gasolineras-v2";
 const CAPA = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
@@ -42,7 +42,7 @@ self.addEventListener("fetch", e => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin === location.origin) {
-    e.respondWith(url.pathname.endsWith("/data/gasolineras.json") ? redPrimero(req) : revalidar(req));
+    e.respondWith(redPrimero(req));
   } else if (url.hostname === "unpkg.com") {
     e.respondWith(cachePrimero(req));
   }
