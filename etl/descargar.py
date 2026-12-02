@@ -15,8 +15,11 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
-URL = ("https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/"
-       "PreciosCarburantes/EstacionesTerrestres/")
+# Se prueban en orden: el endpoint nuevo y, si falla, el antiguo.
+URLS = [
+    "https://energia.serviciosmin.gob.es/ServiciosRestCarburantes/PreciosCarburantes/EstacionesTerrestres/",
+    "https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/",
+]
 RAIZ = Path(__file__).resolve().parent.parent
 SALIDA = RAIZ / "web" / "data" / "gasolineras.json"
 BD = RAIZ / "db" / "historico.sqlite"
@@ -35,24 +38,79 @@ def num(txt):
     return float(txt) if txt else None
 
 
-def descargar(reintentos=6):
-    req = urllib.request.Request(URL, headers={
-        "Accept": "application/json, text/plain, */*",
-        "Accept-Language": "es-ES,es;q=0.9",
-        "Referer": "https://geoportalgasolineras.es/",
-        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                      "(KHTML, like Gecko) Chrome/126.0 Safari/537.36",
-    })
+CABECERAS = {
+    "Accept": "application/json, application/xml;q=0.9, */*;q=0.8",
+    "Accept-Language": "es-ES,es;q=0.9",
+    "Referer": "https://geoportalgasolineras.es/",
+    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/126.0 Safari/537.36",
+}
+
+
+def _nombre_xml(tag):
+    """'Precio_x0020_Gasoleo_x0020_A' -> 'Precio Gasoleo A' (igual que en el JSON)."""
+    import re
+    tag = tag.rsplit("}", 1)[-1]
+    return re.sub(r"_x([0-9A-Fa-f]{4})_", lambda m: chr(int(m.group(1), 16)), tag)
+
+
+def interpretar(cuerpo):
+    """Acepta JSON o XML y devuelve {'Fecha': ..., 'ListaEESSPrecio': [...]}."""
+    texto = cuerpo.decode("utf-8-sig")
+    if texto.lstrip().startswith(("{", "[")):
+        return json.loads(texto)
+    import xml.etree.ElementTree as ET
+    raiz = ET.fromstring(texto)
+    fecha, lista = None, []
+    for el in raiz.iter():
+        nombre = _nombre_xml(el.tag)
+        if nombre == "Fecha" and fecha is None:
+            fecha = (el.text or "").strip()
+        elif nombre == "ListaEESSPrecio":
+            for est in el:
+                lista.append({_nombre_xml(c.tag): (c.text or "").strip() for c in est})
+    if not fecha or not lista:
+        raise ValueError("respuesta XML sin Fecha o sin estaciones")
+    return {"Fecha": fecha, "ListaEESSPrecio": lista}
+
+
+def _con_urllib(legacy, url):
+    import ssl
+    ctx = ssl.create_default_context()
+    if legacy:                                   # servidores antiguos que OpenSSL 3 rechaza
+        ctx.options |= getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4)
+        ctx.set_ciphers("DEFAULT:@SECLEVEL=1")
+    req = urllib.request.Request(url, headers=CABECERAS)
+    with urllib.request.urlopen(req, timeout=90, context=ctx) as r:
+        return interpretar(r.read())
+
+
+def _con_curl(url):                              # otra pila TLS distinta a la de Python
+    import subprocess
+    cmd = ["curl", "-sS", "--fail", "--max-time", "120", "--tlsv1.2", url]
+    for k, v in CABECERAS.items():
+        cmd += ["-H", f"{k}: {v}"]
+    return interpretar(subprocess.run(cmd, capture_output=True, check=True).stdout)
+
+
+def descargar(reintentos=3):
     for i in range(reintentos):
-        try:
-            with urllib.request.urlopen(req, timeout=90) as r:
-                return json.loads(r.read().decode("utf-8-sig"))
-        except Exception as ex:
-            if i == reintentos - 1:
-                raise
+        for url in URLS:
+            host = url.split("/")[2]
+            for nombre, f in (("urllib", lambda u=url: _con_urllib(False, u)),
+                              ("urllib TLS compatible", lambda u=url: _con_urllib(True, u)),
+                              ("curl", lambda u=url: _con_curl(u))):
+                try:
+                    datos = f()
+                    print(f"Descarga correcta: {host} ({nombre})", file=sys.stderr)
+                    return datos
+                except Exception as ex:
+                    print(f"[{host} · {nombre}] fallo: {ex}", file=sys.stderr)
+        if i < reintentos - 1:
             espera = 20 * (i + 1)
-            print(f"Intento {i + 1} fallido ({ex}); reintento en {espera} s", file=sys.stderr)
+            print(f"Ronda {i + 1} fallida; reintento en {espera} s", file=sys.stderr)
             time.sleep(espera)
+    raise SystemExit("El Ministerio no responde desde este equipo")
 
 
 def transformar(datos):
