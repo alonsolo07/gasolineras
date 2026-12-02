@@ -26,6 +26,7 @@
     border-radius: 6px; cursor: pointer; font: inherit; }
   #tabs button.on { background: #1565c0; border-color: #1565c0; color: #fff; font-weight: 600; }
   #cuerpo { overflow-y: auto; }
+  #formRuta[hidden] { display: none; }
   #formRuta { padding: 10px 12px; border-bottom: 1px solid #eee; display: grid; gap: 6px; }
   #formRuta input { width: 100%; padding: 5px 6px; border: 1px solid #c5ccd6; border-radius: 5px; }
   #formRuta label { font-size: 12px; color: #555; display: block; }
@@ -37,7 +38,9 @@
   #estado.err { color: #c62828; }
   .leyenda { display: flex; margin-top: 8px; }
   .leyenda span { flex: 1; height: 8px; }
-  #rango { display: flex; justify-content: space-between; font-size: 12px; color: #555; margin-top: 2px; }
+  #rango { display: flex; justify-content: space-between; font-size: 11px; color: #444; margin-top: 3px;
+    font-variant-numeric: tabular-nums; }
+  #notaEscala { font-size: 10.5px; color: #888; margin-top: 2px; }
   #resumen { padding: 8px 12px; background: #f1f7ee; border-bottom: 1px solid #dbe8d3; font-size: 13px; }
   #resumen:empty { display: none; }
   #titulo { padding: 8px 12px 4px; font-weight: 600; }
@@ -103,7 +106,8 @@
       <button id="tabRuta">Mi ruta</button>
     </div>
     <div class="leyenda" id="leyenda"></div>
-    <div id="rango"><span id="min"></span><span id="max"></span></div>
+    <div id="rango"></div>
+    <div id="notaEscala">€/litro · cada color agrupa una quinta parte de las gasolineras</div>
   </div>
 
   <div id="cuerpo">
@@ -193,10 +197,11 @@ function cortes(valores) {
   return [0.2, 0.4, 0.6, 0.8].map(q => v[Math.floor(q * (v.length - 1))]);
 }
 const color = (p, c) => { let i = 0; while (i < c.length && p > c[i]) i++; return COLORES[i]; };
-function leyenda(c) {
+function leyenda(c, valores) {             // c = 4 cortes; valores = precios para sacar mín. y máx. reales
   $("leyenda").innerHTML = COLORES.map(k => `<span style="background:${k}"></span>`).join("");
-  $("min").textContent = c[0].toFixed(3) + " €";
-  $("max").textContent = c[3].toFixed(3) + " €";
+  let mn = Infinity, mx = -Infinity;
+  for (const v of valores) { if (v < mn) mn = v; if (v > mx) mx = v; }
+  $("rango").innerHTML = [mn, ...c, mx].map(v => `<span>${p3(v)}</span>`).join("");
 }
 
 /* ---------- selección y popup ---------- */
@@ -278,7 +283,7 @@ function pintar() {
       radius: grande ? 6 : 3, stroke: false, fillColor: color(e[prod], c), fillOpacity: 0.9
     }).on("click", () => seleccionar(e)).addTo(capa);
   }
-  leyenda(c);
+  leyenda(c, visibles.map(e => e[prod]));
   if (!congelarLista) pintarLista(visibles, prod, c);
   else marcarActiva(false);
 }
@@ -304,10 +309,20 @@ function leerEnlaceGoogle(texto) {
     if (!/google\./.test(u.hostname)) return null;
     const m = u.pathname.match(/\/maps\/dir\/(.+)/);
     if (m) {
-      const partes = m[1].split("/")
-        .filter(p => p && !p.startsWith("@") && !p.startsWith("data="))
-        .map(p => decodeURIComponent(p.replace(/\+/g, " ")));
-      if (partes.length >= 2) return { origen: partes[0], destino: partes[partes.length - 1] };
+      const partes = [];                                  // nombres de los puntos, hasta @… o data=…
+      for (const seg of m[1].split("/")) {
+        if (!seg) continue;
+        if (/^(@|data=)|^[A-Za-z]+=/.test(seg)) break;    // am=t, @lat,lon,zoom, data=…
+        partes.push(decodeURIComponent(seg.replace(/\+/g, " ")));
+      }
+      // Coordenadas exactas de cada punto: …!1d<lon>!2d<lat>…
+      const coords = [...m[1].matchAll(/!1d(-?\d+(?:\.\d+)?)!2d(-?\d+(?:\.\d+)?)/g)]
+        .map(c => ({ lat: +c[2], lon: +c[1] }));
+      if (partes.length >= 2) {
+        const r = { origen: partes[0], destino: partes[partes.length - 1] };
+        if (coords.length === partes.length) { r.coordA = coords[0]; r.coordB = coords[coords.length - 1]; }
+        return r;
+      }
     }
     const o = u.searchParams.get("origin"), d = u.searchParams.get("destination");
     if (o && d) return { origen: o, destino: d };
@@ -375,15 +390,18 @@ function dibujarRuta() {
   pin(ruta.A, "A", ""); pin(ruta.B, "B", "b");
 }
 
+let datosEnlace = null;                      // origen/destino leídos de un enlace de Google Maps
 async function calcular() {
   const o = $("origen").value.trim(), d = $("destino").value.trim();
   if (!o || !d) { estado("Indica origen y destino.", true); return; }
   $("calcular").disabled = true;
   try {
     estado("Buscando origen y destino…");
-    const A = await geocodificar(o);
-    if (!cacheGeo.has(d.toLowerCase())) await pausa(1100);   // Nominatim: máx. 1 petición/s
-    const B = await geocodificar(d);
+    const usaA = !!(datosEnlace && datosEnlace.coordA && o === datosEnlace.origen);
+    const usaB = !!(datosEnlace && datosEnlace.coordB && d === datosEnlace.destino);
+    const A = usaA ? { ...datosEnlace.coordA, nombre: o } : await geocodificar(o);
+    if (!usaA && !usaB && !cacheGeo.has(d.toLowerCase())) await pausa(1100);   // Nominatim: máx. 1 petición/s
+    const B = usaB ? { ...datosEnlace.coordB, nombre: d } : await geocodificar(d);
     estado("Calculando la ruta…");
     const r = await osrm([[A.lon, A.lat], [B.lon, B.lat]], true);
     prepararRuta(A, B, r);
@@ -474,7 +492,7 @@ function pintarRecomendacion({ orden, mejor, mano, barata, litros, corredor, pro
     L.circleMarker([c.e.lat, c.e.lon], { radius: 3, stroke: false, fillColor: color(c.p, c5), fillOpacity: 0.85 })
       .on("click", () => seleccionar(c.e)).addTo(capa);
   }
-  leyenda(c5);
+  leyenda(c5, corredor.map(c => c.p));
   for (const c of orden) {
     const rec = c === mejor;
     L.circleMarker([c.e.lat, c.e.lon], {
@@ -550,11 +568,15 @@ $("enlace").addEventListener("input", () => {
   const r = leerEnlaceGoogle(txt);
   if (!r) { estado("No reconozco ese enlace. Usa uno de Google Maps con «/maps/dir/».", true); return; }
   if (r.corto) {
-    estado("Los enlaces cortos (maps.app.goo.gl) no se pueden leer desde el navegador. Ábrelo y copia la URL larga de la barra de direcciones.", true);
+    $("estado").classList.add("err");
+    $("estado").innerHTML = 'Un enlace corto no se puede leer desde aquí. <a href="' + esc(txt.trim()) +
+      '" target="_blank" rel="noopener">Ábrelo</a>, copia la URL larga de la barra de direcciones y pégala de nuevo.';
     return;
   }
+  datosEnlace = r;
   $("origen").value = r.origen; $("destino").value = r.destino;
-  estado("Origen y destino rellenados desde Google Maps (se ignoran paradas intermedias).");
+  estado("Origen y destino leídos del enlace" + (r.coordA ? " (con coordenadas exactas)" : "") +
+         ". Se ignoran las paradas intermedias.");
 });
 ["litros", "consumo", "corredor", "eurh"].forEach(id =>
   $(id).addEventListener("change", () => { if (modo === "ruta" && ruta) evaluar(); }));
