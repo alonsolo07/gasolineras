@@ -66,6 +66,15 @@
     box-shadow: 0 1px 4px rgba(0,0,0,.5); }
   .pin.b { background: #c62828; }
   .gm { display: inline-block; margin-top: 6px; }
+  .acc { margin-top: 10px; }
+  .acc .g { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px;
+    background: #1a73e8; color: #fff !important; text-decoration: none; box-shadow: 0 3px 8px rgba(26,115,232,.45); }
+  .acc .g .i { font-size: 26px; line-height: 1; }
+  .acc .g b { display: block; font-size: 16px; }
+  .acc .g small { color: #dbe8ff; font-size: 12px; }
+  .acc .f { display: flex; gap: 8px; margin-top: 8px; }
+  .acc .f a, .acc .f button { flex: 1; text-align: center; padding: 9px; border-radius: 8px; border: 0; background: #eef2f7;
+    color: #333 !important; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
   #cab { position: relative; }
   #plegar { display: none; width: 100%; height: 22px; margin: -8px 0 2px; padding: 0; border: 0;
     background: none; cursor: pointer; }
@@ -183,6 +192,7 @@ const capaRuta = L.layerGroup().addTo(map);  // línea de la ruta, A y B
 const capa = L.layerGroup().addTo(map);      // puntos de gasolineras
 const capaCand = L.layerGroup().addTo(map);  // candidatas evaluadas en ruta
 const capaSel = L.layerGroup().addTo(map);   // seleccionada
+const capaAlt = L.layerGroup().addTo(map);   // ruta alternativa A → gasolinera → B
 let selId = null, congelarLista = false;
 let ruta = null;                             // ruta calculada
 let resultados = new Map();                  // id -> evaluación de la última búsqueda
@@ -210,6 +220,12 @@ function enlaceGoogle(e) {
   return `https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lon}&destination=${d.lat},${d.lon}` +
          `&waypoints=${e.lat},${e.lon}&travelmode=driving`;
 }
+function enlaceWaze(e) { return `https://waze.com/ul?ll=${e.lat},${e.lon}&navigate=yes`; }
+function copiarEnlace(e, btn) {
+  const url = enlaceGoogle(e);
+  const ok = () => { btn.textContent = "¡Copiado!"; setTimeout(() => { btn.textContent = "Copiar enlace"; }, 1500); };
+  (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(ok).catch(() => { prompt("Copia el enlace:", url); });
+}
 function popupHtml(e, prod) {
   let h = `<b>${esc(e.rotulo)}</b><br>${esc(e.dir)}, ${esc(e.mun)}<br>` +
           `<b>${e[prod].toFixed(3)} €/l</b><br><small>${esc(e.horario)}</small>`;
@@ -217,9 +233,32 @@ function popupHtml(e, prod) {
     const r = resultados.get(e.id);
     if (r) h += `<br><small>Desvío: +${km1(r.extraKm)} km · +${Math.round(r.extraMin)} min` +
                 `${r.aprox ? " (estimado)" : ""}<br>Coste del repostaje: <b>${eur(r.coste)}</b></small>`;
-    h += `<br><a class="gm" href="${enlaceGoogle(e)}" target="_blank" rel="noopener">Abrir ruta con esta parada en Google Maps</a>`;
+    const sub = r ? `Con parada · +${km1(r.extraKm)} km · +${Math.round(r.extraMin)} min${r.aprox ? " (est.)" : ""}` : "Con parada en el recorrido";
+    h += `<div class="acc"><a class="g" href="${enlaceGoogle(e)}" target="_blank" rel="noopener">` +
+         `<span class="i">🗺️</span><span><b>Abrir en Google Maps</b><small>${sub}</small></span></a>` +
+         `<div class="f"><a href="${enlaceWaze(e)}" target="_blank" rel="noopener">Waze</a>` +
+         `<button data-copiar="${esc(e.id)}">Copiar enlace</button></div></div>`;
   }
   return h;
+}
+
+async function rutaAlternativa(e, anillo, prod) {
+  const id = e.id, A = ruta.A, B = ruta.B;
+  try {
+    const r = await osrm([[A.lon, A.lat], [e.lon, e.lat], [B.lon, B.lat]], true);
+    if (selId !== id) return;                       // ya se ha elegido otra
+    capaAlt.clearLayers();
+    L.polyline(r.geometry.coordinates.map(([lo, la]) => [la, lo]),
+      { color: "#ef6c00", weight: 5, opacity: 0.85, dashArray: "8 8" }).addTo(capaAlt);
+    const extraKm = Math.max(0, (r.distance - ruta.metros) / 1000), extraMin = Math.max(0, (r.duration - ruta.seg) / 60);
+    const prev = resultados.get(id);
+    if (prev) { prev.extraKm = extraKm; prev.extraMin = extraMin; prev.aprox = false; }
+    else resultados.set(id, { extraKm, extraMin, aprox: false, coste: (+$("litros").value || 0) * e[prod] +
+      extraKm * (+$("consumo").value || 0) / 100 * e[prod] });
+    anillo.setPopupContent(popupHtml(e, prod));
+    anillo.getPopup().getElement()?.querySelector("[data-copiar]")?.addEventListener("click", ev => copiarEnlace(e, ev.target));
+    aviso(`Con parada: ${km1(r.distance / 1000)} km · ${hm(r.duration / 60)} (+${km1(extraKm)} km, +${Math.round(extraMin)} min)`);
+  } catch (_) { /* se queda el enlace sin trazar */ }
 }
 
 function seleccionar(e, { desdeLista = false } = {}) {
@@ -235,8 +274,14 @@ function seleccionar(e, { desdeLista = false } = {}) {
     autoPanPaddingTopLeft: pd.tl, autoPanPaddingBottomRight: pd.br, offset: [0, -8]
   });
   anillo.on("popupclose", () => {
-    if (selId === e.id) { selId = null; capaSel.clearLayers(); marcarActiva(); }
+    if (selId === e.id) { selId = null; capaSel.clearLayers(); capaAlt.clearLayers(); marcarActiva(); }
   });
+  anillo.on("popupopen", ev => {
+    const b = ev.popup.getElement().querySelector("[data-copiar]");
+    if (b) b.onclick = () => copiarEnlace(e, b);
+  });
+  capaAlt.clearLayers();
+  if (modo === "ruta" && ruta) rutaAlternativa(e, anillo, prod);
   congelarLista = true;
   setTimeout(() => { congelarLista = false; }, 700);
   map.panInside([e.lat, e.lon], { paddingTopLeft: pd.tl, paddingBottomRight: pd.br });
@@ -435,7 +480,7 @@ async function evaluar() {
     const extraKm = d < 0.15 ? 0 : 2 * d * 1.4;              // 1,4 = rodeo medio por carretera
     corredor.push({ e: st, p, d, along, extraKm, extraMin: extraKm, aprox: true });
   }
-  capa.clearLayers(); capaCand.clearLayers(); resultados = new Map();
+  capa.clearLayers(); capaCand.clearLayers(); capaAlt.clearLayers(); resultados = new Map();
   if (!corredor.length) {
     $("resumen").innerHTML = "";
     $("titulo").textContent = "Gasolineras en tu ruta";
@@ -545,7 +590,7 @@ function cambiarModo(m) {
   $("tabVista").classList.toggle("on", m === "vista");
   $("tabRuta").classList.toggle("on", m === "ruta");
   $("formRuta").hidden = m !== "ruta";
-  capaSel.clearLayers(); capaCand.clearLayers(); capa.clearLayers(); selId = null;
+  capaSel.clearLayers(); capaAlt.clearLayers(); capaCand.clearLayers(); capa.clearLayers(); selId = null;
   if (m === "vista") {
     capaRuta.clearLayers(); $("resumen").innerHTML = "";
     pintar();
