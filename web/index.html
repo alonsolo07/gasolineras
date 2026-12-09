@@ -14,6 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://photon.komoot.io" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 :root { --acc: #0b7a75; --acc2: #095f5b; --amb: #f2a900; --ink: #16211f; --mute: #667572; --linea: #e3e9e7;
@@ -28,7 +29,8 @@ button { cursor: pointer; }
 
 /* ---------- columna (escritorio) / capas sueltas (móvil) ---------- */
 #col { display: contents; }
-#top { position: absolute; z-index: 1000; top: calc(10px + var(--sa-t)); left: 12px; right: 12px; display: grid; gap: 8px; }
+#top { position: absolute; z-index: 1000; top: calc(10px + var(--sa-t)); left: 12px; right: 12px; display: grid; gap: 8px;  grid-template-columns: minmax(0, 1fr); }
+#form > * , .opc > * { min-width: 0; }
 #barra { display: flex; gap: 8px; }
 .pill { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 11px 15px; border: 0; border-radius: 26px;
   background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.22); text-align: left; font-weight: 600; }
@@ -42,9 +44,23 @@ button { cursor: pointer; }
 #form .campo + .campo { border-top: 1px solid var(--linea); padding-top: 8px; }
 .dot { flex: none; width: 11px; height: 11px; border-radius: 50%; background: var(--acc); }
 .dot.b { background: #d73027; }
-#form input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 7px 2px; font-weight: 600; background: transparent; }
-#form input::placeholder { color: var(--mute); font-weight: 500; }
+#form .campo input { flex: 1; min-width: 0; border: 0; outline: 0; padding: 7px 2px; font-weight: 600; background: transparent; }
+#form .campo input::placeholder { color: var(--mute); font-weight: 500; }
 .mini { flex: none; padding: 6px 9px; border: 1px solid var(--linea); border-radius: 14px; background: #f4f7f6; font-size: 13px; font-weight: 600; }
+.opc { display: grid; gap: 10px; border-top: 1px solid var(--linea); padding-top: 10px; }
+.opcEt { display: block; font-size: 12px; font-weight: 700; color: var(--mute); margin-bottom: 5px; }
+.seg { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.seg::-webkit-scrollbar { display: none; }
+.seg button { flex: none; padding: 7px 11px; border: 1px solid #cfd8d5; border-radius: 15px; background: #fff; font-weight: 700; font-size: 13px; }
+.seg button.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+.seg input { flex: none; width: 76px; padding: 6px 10px; border: 1px solid #cfd8d5; border-radius: 15px; font-weight: 700; font-size: 13px; }
+.seg input.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; }
+.enl { justify-self: start; border: 0; background: none; color: var(--acc); font-weight: 700; padding: 2px 0; font-size: 13px; }
+.nota { display: block; color: var(--mute); font-size: 11.5px; margin-top: 4px; }
+.chip.t24 { border-style: dashed; }
+.chip.t24.on { background: #16211f; border-color: #16211f; border-style: solid; }
+.lim { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; padding: 3px 8px; border-radius: 10px; background: #d73027; color: #fff;
+  font-weight: 800; font-size: 11.5px; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 .bts2 { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
 .sug { position: absolute; left: -4px; right: -4px; top: 100%; z-index: 30; margin-top: 4px; background: #fff; border-radius: 12px;
   box-shadow: 0 8px 22px rgba(0,0,0,.28); overflow: hidden; }
@@ -168,7 +184,6 @@ body.conTarjeta #hoja { transform: translateY(105%); }
   <div id="top">
     <div id="barra">
       <button id="pill" class="pill vacia" type="button"><span class="lupa">⌕</span><span id="pillTxt">¿A dónde vas?</span></button>
-      <button id="btnAjustes" class="redondo" type="button" aria-label="Ajustes de la ruta">⚙</button>
     </div>
     <div id="form" hidden>
       <div class="campo">
@@ -183,7 +198,27 @@ body.conTarjeta #hoja { transform: translateY(105%); }
         <button id="cruzar" class="mini" type="button" title="Intercambiar origen y destino">⇅</button>
         <div class="sug" id="sug-destino" hidden></div>
       </div>
-      <div class="bts2"><button id="calcular" class="btn" type="button">Buscar la mejor gasolinera</button><button id="cerrarForm" class="btn sec" type="button">Cerrar</button></div>
+      <div class="opc">
+        <div><span class="opcEt">Autonomía restante</span>
+          <div class="seg" id="segAut">
+            <button type="button" data-v="0">Sin límite</button><button type="button" data-v="50">50 km</button><button type="button" data-v="100">100 km</button><button type="button" data-v="200">200 km</button><button type="button" data-v="300">300 km</button>
+            <input id="autonomia" type="number" inputmode="numeric" min="0" placeholder="Otra" aria-label="Otra autonomía en km">
+          </div></div>
+        <div><span class="opcEt">Desvío máximo de la ruta</span>
+          <div class="seg" id="segDes"><button type="button" data-v="2">2 km</button><button type="button" data-v="5">5 km</button><button type="button" data-v="10">10 km</button><button type="button" data-v="20">20 km</button></div></div>
+        <button id="masOpc" class="enl" type="button">Mi coche y enlace de Google Maps ▾</button>
+        <div id="opcExtra" hidden>
+          <div class="rejilla">
+            <label for="litros">Litros a repostar<input id="litros" type="number" inputmode="decimal" min="1"></label>
+            <label for="consumo">Consumo (l/100 km)<input id="consumo" type="number" inputmode="decimal" min="1" step="0.1"></label>
+          </div>
+          <small class="nota">Sirven para calcular cuánto te cuesta cada parada, desvío incluido.</small>
+          <label for="enlace" class="opcEt" style="margin-top:8px">Ruta desde un enlace de Google Maps</label>
+          <input id="enlace" placeholder="Pega aquí un enlace largo de Google Maps">
+          <div id="estadoEnlace"></div>
+        </div>
+      </div>
+      <div class="bts2"><button id="calcular" class="btn" type="button">BUSCAR</button><button id="cerrarForm" class="btn sec" type="button">Cerrar</button></div>
       <div id="estado"></div>
     </div>
     <div id="chips" role="group" aria-label="Combustible">
@@ -191,6 +226,7 @@ body.conTarjeta #hoja { transform: translateY(105%); }
       <button class="chip" data-p="g95" type="button">Gasolina 95</button>
       <button class="chip" data-p="g98" type="button">Gasolina 98</button>
       <button class="chip" data-p="gb" type="button">Gasóleo B</button>
+      <button class="chip t24" id="t24" type="button">🕐 Solo 24 h</button>
     </div>
   </div>
 
@@ -221,21 +257,6 @@ body.conTarjeta #hoja { transform: translateY(105%); }
   </div>
 </div>
 
-<div id="ajustes" class="modal" hidden>
-  <div class="caja" role="dialog" aria-modal="true" aria-labelledby="ajTitulo">
-    <h2 id="ajTitulo">Ajustes de la ruta</h2>
-    <div class="rejilla">
-      <label for="litros">Litros a repostar<input id="litros" type="number" inputmode="decimal" min="1"></label>
-      <label for="consumo">Consumo (l/100 km)<input id="consumo" type="number" inputmode="decimal" min="1" step="0.1"></label>
-      <label for="corredor">Desvío máximo (km)<input id="corredor" type="number" inputmode="decimal" min="1" max="30"></label>
-      <label for="eurh">Mi tiempo (€/h)<input id="eurh" type="number" inputmode="decimal" min="0"></label>
-    </div>
-    <label for="enlace" style="font-size:12px;color:var(--mute);font-weight:600">Ruta desde un enlace de Google Maps (opcional)</label>
-    <input id="enlace" placeholder="Pega aquí un enlace largo de Google Maps">
-    <div id="estadoEnlace"></div>
-    <button id="ajOk" class="btn" type="button">Listo</button>
-  </div>
-</div>
 <div id="toast"></div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -257,8 +278,8 @@ function hm(min) { const h = Math.floor(min / 60), m = Math.round(min % 60); ret
 const NOMBRES = { ga: "Gasóleo A", g95: "Gasolina 95", g98: "Gasolina 98", gb: "Gasóleo B" };
 
 /* ---------- ajustes guardados (solo en este navegador) ---------- */
-const ST = { litros: 40, consumo: 6.5, corredor: 6, eurh: 0, prod: "ga" };
-try { Object.assign(ST, JSON.parse(localStorage.getItem("gas.ajustes") || "{}")); } catch (_) {}
+const ST = { litros: 40, consumo: 6.5, corredor: 5, aut: 0, s24: false, prod: "ga" };
+try { Object.assign(ST, JSON.parse(localStorage.getItem("gas.ajustes") || "{}")); delete ST.eurh; } catch (_) {}
 const guardarST = () => { try { localStorage.setItem("gas.ajustes", JSON.stringify(ST)); } catch (_) {} };
 
 /* ---------- mapa ---------- */
@@ -278,6 +299,7 @@ const capa = L.layerGroup().addTo(map);      // puntos
 const capaEti = L.layerGroup().addTo(map);   // etiquetas con precio
 const capaSel = L.layerGroup().addTo(map);   // anillo de la elegida
 const capaAlt = L.layerGroup().addTo(map);   // ruta A → gasolinera → B
+const capaLim = L.layerGroup().addTo(map);   // marca del límite de autonomía
 let selId = null, congelarLista = false, escala = [];
 let ruta = null, resultados = new Map();
 const cacheDesvio = new Map(), cacheGeo = new Map();
@@ -385,7 +407,7 @@ async function rutaAlternativa(e) {
     capaAlt.clearLayers();
     L.polyline(r.geometry.coordinates.map(([lo, la]) => [la, lo]), { color: "#ef6c00", weight: 5, opacity: 0.85, dashArray: "8 8", interactive: false }).addTo(capaAlt);
     const extraKm = Math.max(0, (r.distance - ruta.metros) / 1000), extraMin = Math.max(0, (r.duration - ruta.seg) / 60);
-    const coste = ST.litros * e[ST.prod] + extraKm * ST.consumo / 100 * e[ST.prod] + extraMin / 60 * ST.eurh;
+    const coste = ST.litros * e[ST.prod] + extraKm * ST.consumo / 100 * e[ST.prod];
     const prev = resultados.get(id);
     if (prev) Object.assign(prev, { extraKm, extraMin, aprox: false, coste });
     else resultados.set(id, { extraKm, extraMin, aprox: false, coste });
@@ -406,7 +428,7 @@ function pintarLista(ordenadas, prod, c) {
 function pintar() {
   if (modo !== "vista") return;
   const prod = ST.prod, b = map.getBounds();
-  const visibles = estaciones.filter(e => e[prod] != null && b.contains([e.lat, e.lon]));
+  const visibles = estaciones.filter(e => e[prod] != null && (!ST.s24 || es24(e)) && b.contains([e.lat, e.lon]));
   capa.clearLayers(); capaEti.clearLayers();
   $("pie").innerHTML = pieBase(`${visibles.length.toLocaleString("es")} gasolineras a la vista`);
   if (!visibles.length) { $("lista").innerHTML = '<li class="vacio">No hay gasolineras en esta zona.</li>'; return; }
@@ -420,7 +442,8 @@ function pintar() {
   leyenda(c, visibles.map(e => e[prod]));
   if (!congelarLista) pintarLista(orden, prod, c); else marcarActiva(false);
 }
-const pieBase = txt => `${txt} · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Datos: MITECO · Rutas: OSRM · v5`;
+const es24 = e => /24\s*H/i.test(e.horario || "");
+const pieBase = txt => `${txt} · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Datos: MITECO · Rutas: OSRM · v6`;
 
 /* ---------- buscar lugares ---------- */
 async function geocodificar(txt) {
@@ -463,9 +486,31 @@ function leerEnlaceGoogle(texto) {
 }
 function estado(txt, error = false) { $("estado").textContent = txt; $("estado").classList.toggle("err", error); }
 
-/* ---------- autocompletado (Photon, basado en OpenStreetMap) ---------- */
+/* ---------- autocompletado: municipios al instante + Photon (OpenStreetMap) ---------- */
 const elegidos = {};
 function elegido(id, txt) { const e = elegidos[id]; return e && e.texto === txt ? e : null; }
+const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const capi = s => String(s || "").toLowerCase().replace(/(^|[\s(\/-])\S/g, c => c.toUpperCase());
+let municipios = [];
+function construirMunicipios() {             // lista local sacada de los propios datos: responde sin red
+  const m = new Map();
+  for (const e of estaciones) {
+    const k = e.mun + "|" + e.prov;
+    let r = m.get(k);
+    if (!r) m.set(k, r = { titulo: e.mun, detalle: capi(e.prov), lat: 0, lon: 0, n: 0, k: norm(e.mun) });
+    r.lat += e.lat; r.lon += e.lon; r.n++;
+  }
+  municipios = [...m.values()].map(r => ({ ...r, lat: r.lat / r.n, lon: r.lon / r.n }));
+}
+function buscarLocal(q) {
+  const nq = norm(q), pre = [], dentro = [];
+  for (const m of municipios) {
+    if (m.k.startsWith(nq)) pre.push(m);
+    else if (m.k.includes(" " + nq) || m.k.includes("-" + nq) || m.k.includes("(" + nq)) dentro.push(m);
+  }
+  pre.sort((a, b) => b.n - a.n); dentro.sort((a, b) => b.n - a.n);
+  return [...pre, ...dentro].slice(0, 4);
+}
 function etiquetaPhoton(f) {
   const p = f.properties || {};
   const calle = p.street ? p.street + (p.housenumber ? ", " + p.housenumber : "") : "";
@@ -474,14 +519,42 @@ function etiquetaPhoton(f) {
   return { titulo: principal, detalle: [...new Set(resto)].join(" · ") };
 }
 function resaltar(txt, q) {
-  const i = txt.toLowerCase().indexOf(q.toLowerCase());
+  const i = norm(txt).indexOf(norm(q));
   return i < 0 ? esc(txt) : esc(txt.slice(0, i)) + "<mark>" + esc(txt.slice(i, i + q.length)) + "</mark>" + esc(txt.slice(i + q.length));
+}
+const cachePh = new Map();
+async function photon(q, signal) {
+  const k = norm(q);
+  if (cachePh.has(k)) return cachePh.get(k);
+  const c = map.getCenter();
+  const r = await fetch(`${PHOTON}?q=${encodeURIComponent(q)}&limit=7&lat=${c.lat.toFixed(2)}&lon=${c.lng.toFixed(2)}&bbox=-18.3,27.5,4.5,43.9`, { signal });
+  if (!r.ok) throw new Error();
+  const j = await r.json();
+  const res = (j.features || []).filter(f => (f.properties || {}).countrycode === "ES")
+    .map(f => ({ ...etiquetaPhoton(f), lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] })).filter(it => it.titulo);
+  cachePh.set(k, res);
+  return res;
+}
+function deCacheParecida(q) {                // mientras llega la respuesta, reutiliza una búsqueda más corta
+  const nq = norm(q);
+  for (let n = nq.length - 1; n >= 3; n--) {
+    const r = cachePh.get(nq.slice(0, n));
+    if (r) return r.filter(it => norm(it.titulo + " " + it.detalle).includes(nq));
+  }
+  return [];
 }
 function autocompletar(id) {
   const inp = $(id), caja = $("sug-" + id);
-  let t, ctl, items = [], sel = -1;
+  let t, ctl, items = [], sel = -1, ultimaQ = "";
   const cerrar = () => { caja.hidden = true; sel = -1; };
   const marcar = () => [...caja.children].forEach((d, i) => d.classList.toggle("on", i === sel));
+  const mostrar = (q, local, remotos) => {
+    const vistos = new Set(local.map(it => norm(it.titulo)));
+    items = [...local, ...remotos.filter(it => !vistos.has(norm(it.titulo)))].slice(0, 6);
+    if (!items.length) { cerrar(); return; }
+    caja.innerHTML = items.map((it, i) => `<div data-i="${i}"><b>${resaltar(it.titulo, q)}</b>${it.detalle ? `<small>${esc(it.detalle)}</small>` : ""}</div>`).join("");
+    caja.hidden = false; sel = -1;
+  };
   const elegir = i => {
     const it = items[i]; if (!it) return;
     const txt = it.titulo + (it.detalle ? ", " + it.detalle.split(" · ")[0] : "");
@@ -492,23 +565,18 @@ function autocompletar(id) {
   };
   inp.addEventListener("input", () => {
     clearTimeout(t); delete elegidos[id];
-    const q = inp.value.trim();
-    if (q.length < 3 || /^-?\d/.test(q)) { cerrar(); return; }
+    const q = inp.value.trim(); ultimaQ = q;
+    if (q.length < 2 || /^-?\d/.test(q)) { cerrar(); return; }
+    const local = buscarLocal(q);
+    const k = norm(q);
+    mostrar(q, local, cachePh.get(k) || deCacheParecida(q));      // al instante
+    if (q.length < 3 || cachePh.has(k)) return;
     t = setTimeout(async () => {
       if (ctl) ctl.abort();
       ctl = new AbortController();
-      try {
-        const c = map.getCenter();
-        const r = await fetch(`${PHOTON}?q=${encodeURIComponent(q)}&limit=8&lat=${c.lat.toFixed(3)}&lon=${c.lng.toFixed(3)}&bbox=-18.3,27.5,4.5,43.9`, { signal: ctl.signal });
-        if (!r.ok) throw new Error();
-        const j = await r.json();
-        items = (j.features || []).filter(f => (f.properties || {}).countrycode === "ES").slice(0, 5)
-          .map(f => ({ ...etiquetaPhoton(f), lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] })).filter(it => it.titulo);
-        if (!items.length) { cerrar(); return; }
-        caja.innerHTML = items.map((it, i) => `<div data-i="${i}"><b>${resaltar(it.titulo, q)}</b>${it.detalle ? `<small>${esc(it.detalle)}</small>` : ""}</div>`).join("");
-        caja.hidden = false; sel = -1;
-      } catch (_) { /* sin sugerencias: «Buscar» sigue buscando por su cuenta */ }
-    }, 300);
+      try { const rem = await photon(q, ctl.signal); if (ultimaQ === q) mostrar(q, local, rem); }
+      catch (_) { /* sin red: quedan las sugerencias locales */ }
+    }, 120);
   });
   caja.addEventListener("mousedown", ev => ev.preventDefault());
   caja.addEventListener("click", ev => { const d = ev.target.closest("[data-i]"); if (d) elegir(+d.dataset.i); });
@@ -516,7 +584,7 @@ function autocompletar(id) {
     if (caja.hidden) return;
     if (ev.key === "ArrowDown") { sel = Math.min(items.length - 1, sel + 1); marcar(); ev.preventDefault(); }
     else if (ev.key === "ArrowUp") { sel = Math.max(0, sel - 1); marcar(); ev.preventDefault(); }
-    else if (ev.key === "Enter" && sel >= 0) { elegir(sel); ev.preventDefault(); ev.stopImmediatePropagation(); }
+    else if (ev.key === "Enter") { elegir(sel >= 0 ? sel : 0); ev.preventDefault(); ev.stopImmediatePropagation(); }
     else if (ev.key === "Escape") cerrar();
   }, true);
   inp.addEventListener("blur", () => setTimeout(cerrar, 150));
@@ -562,6 +630,17 @@ function distARuta(lat, lon) {
     if (d < mejor) { mejor = d; along = ruta.cum[i] + t * Math.sqrt(l2); }
   }
   return { d: mejor, along: along * (ruta.metros / 1000) / (ruta.totalPlano || 1) };
+}
+function puntoEnKm(km) {                     // punto de la ruta a esa distancia del origen
+  const ll = ruta.latlngs, seg = []; let tot = 0;
+  for (let i = 1; i < ll.length; i++) { const d = Math.hypot((ll[i][1] - ll[i - 1][1]) * ruta.kx, (ll[i][0] - ll[i - 1][0]) * ruta.ky); seg.push(d); tot += d; }
+  const obj = km * tot / (ruta.metros / 1000);
+  let acc = 0;
+  for (let i = 0; i < seg.length; i++) {
+    if (acc + seg[i] >= obj) { const t = (obj - acc) / (seg[i] || 1); return [ll[i][0] + t * (ll[i + 1][0] - ll[i][0]), ll[i][1] + t * (ll[i + 1][1] - ll[i][1])]; }
+    acc += seg[i];
+  }
+  return null;
 }
 function dibujarRuta() {
   capaRuta.clearLayers();
@@ -623,7 +702,7 @@ async function calcular() {
   }
 }
 function quitarRuta() {
-  ruta = null; modo = "vista"; resultados = new Map();
+  ruta = null; modo = "vista"; resultados = new Map(); capaLim.clearLayers();
   capaRuta.clearLayers(); deseleccionar(); capaEti.clearLayers();
   $("resumen").innerHTML = ""; textoPill(); pintar();
 }
@@ -632,26 +711,36 @@ function quitarRuta() {
 async function evaluar() {
   if (!ruta) return;
   modo = "ruta";
-  const prod = ST.prod, litros = ST.litros, cons = ST.consumo, maxD = ST.corredor || 6, eurH = ST.eurh;
+  const prod = ST.prod, litros = ST.litros, cons = ST.consumo, maxD = ST.corredor || 5;
+  const kmRuta = ruta.metros / 1000;
+  const alc = ST.aut > 0 ? ST.aut * 0.9 : Infinity;          // 10 % de margen de seguridad
+  capaLim.clearLayers();
+  if (alc < kmRuta) {
+    const pt = puntoEnKm(alc);
+    if (pt) L.marker(pt, { icon: L.divIcon({ className: "etiq", iconSize: [0, 0], html: '<span class="lim">⛽ Límite de autonomía</span>' }), interactive: false, zIndexOffset: 2000 }).addTo(capaLim);
+  }
+  const notaAut = ST.aut <= 0 ? "" : alc >= kmRuta ? `Con ${ST.aut} km de autonomía llegas al destino sin repostar.`
+    : `Con ${ST.aut} km de autonomía buscamos hasta el km ${Math.round(alc)} (10 % de margen).`;
   const { s, n, w, e } = ruta.bb;
   const dLat = maxD / 110.57, dLon = maxD / ruta.kx;
   const corredor = [];
   for (const st of estaciones) {
     const p = st[prod];
     if (p == null || st.lat < s - dLat || st.lat > n + dLat || st.lon < w - dLon || st.lon > e + dLon) continue;
+    if (ST.s24 && !es24(st)) continue;
     const { d, along } = distARuta(st.lat, st.lon);
-    if (d > maxD) continue;
+    if (d > maxD || along + d > alc) continue;
     const extraKm = d < 0.15 ? 0 : 2 * d * 1.4;
     corredor.push({ e: st, p, d, along, extraKm, extraMin: extraKm, aprox: true });
   }
   capa.clearLayers(); capaEti.clearLayers(); capaAlt.clearLayers(); resultados = new Map();
   if (!corredor.length) {
     $("hTitulo").textContent = "Gasolineras en tu ruta"; $("resumen").innerHTML = "";
-    $("lista").innerHTML = '<li class="vacio">No hay gasolineras en ese corredor. Prueba con más desvío máximo en los ajustes.</li>';
+    $("lista").innerHTML = `<li class="vacio">${ST.aut > 0 && alc < kmRuta ? `Ninguna gasolinera alcanzable antes del km ${Math.round(alc)} con ${maxD} km de desvío.` : "No hay gasolineras en ese corredor."} Prueba con más desvío${ST.s24 ? " o quita «Solo 24 h»" : ""}.</li>`;
     $("quitar")?.remove(); añadirQuitar();
     return;
   }
-  const coste = c => litros * c.p + c.extraKm * cons / 100 * c.p + c.extraMin / 60 * eurH;
+  const coste = c => litros * c.p + c.extraKm * cons / 100 * c.p;
   corredor.forEach(c => { c.coste = coste(c); });
   const cand = new Set([...corredor].sort((a, b) => a.coste - b.coste).slice(0, 12));
   [...corredor].sort((a, b) => a.d - b.d).slice(0, 3).forEach(c => cand.add(c));
@@ -679,7 +768,7 @@ async function evaluar() {
   const mejor = orden[0];
   const mano = [...lista].sort((a, b) => a.extraKm - b.extraKm || a.p - b.p)[0];
   const barata = [...lista].sort((a, b) => a.p - b.p)[0];
-  pintarRecomendacion({ orden, mejor, mano, barata, litros, corredor });
+  pintarRecomendacion({ orden, mejor, mano, barata, litros, corredor, notaAut });
 }
 function añadirQuitar() {
   const b = document.createElement("button");
@@ -687,7 +776,7 @@ function añadirQuitar() {
   b.onclick = quitarRuta;
   $("hCab").insertBefore(b, $("act"));
 }
-function pintarRecomendacion({ orden, mejor, mano, barata, litros, corredor }) {
+function pintarRecomendacion({ orden, mejor, mano, barata, litros, corredor, notaAut }) {
   const c5 = cortes(corredor.map(c => c.p));
   const enOrden = new Set(orden.map(c => c.e.id));
   for (const c of corredor) if (!enOrden.has(c.e.id)) punto(c.e, c.p, c5, 3).addTo(capa);
@@ -697,6 +786,7 @@ function pintarRecomendacion({ orden, mejor, mano, barata, litros, corredor }) {
   $("hTitulo").textContent = "En tu ruta";
   $("quitar")?.remove(); añadirQuitar();
   let txt = `<b>${km1(ruta.metros / 1000)} km · ${hm(ruta.seg / 60)}</b> · ${corredor.length} gasolineras en el corredor`;
+  if (notaAut) txt += `<br>${notaAut}`;
   if (mejor !== mano) txt += `<br>Ahorras <span class="ahorro">${eur(mano.coste - mejor.coste)}</span> frente a la más a mano (${esc(mano.e.rotulo)}, ${p3(mano.p)} €/l).`;
   else txt += `<br>Es también la que menos te desvía: no compensa desviarse más.`;
   if (barata !== mejor) txt += `<br>La más barata (${esc(barata.e.rotulo)}, ${p3(barata.p)} €/l) te costaría ${eur(barata.coste)} por +${km1(barata.extraKm)} km.`;
@@ -730,8 +820,8 @@ $("lista").addEventListener("click", ev => {
 });
 
 /* ---------- combustible y hoja ---------- */
-function marcarChips() { document.querySelectorAll(".chip").forEach(b => b.classList.toggle("on", b.dataset.p === ST.prod)); }
-document.querySelectorAll(".chip").forEach(b => b.onclick = () => {
+function marcarChips() { document.querySelectorAll(".chip[data-p]").forEach(b => b.classList.toggle("on", b.dataset.p === ST.prod)); }
+document.querySelectorAll(".chip[data-p]").forEach(b => b.onclick = () => {
   ST.prod = b.dataset.p; guardarST(); marcarChips(); deseleccionar();
   if (modo === "ruta") evaluar(); else pintar();
 });
@@ -740,14 +830,33 @@ $("asa").onclick = () => plegar(!$("hoja").classList.contains("plegada"));
 $("hCab").onclick = ev => { if (ev.target.id !== "quitar") plegar(!$("hoja").classList.contains("plegada")); };
 map.on("moveend", pintar);
 
-/* ---------- ajustes ---------- */
-["litros", "consumo", "corredor", "eurh"].forEach(id => {
-  $(id).value = ST[id];
-  $(id).addEventListener("change", () => { ST[id] = +$(id).value || 0; guardarST(); if (modo === "ruta" && ruta) evaluar(); });
+/* ---------- opciones de la ruta ---------- */
+const AUTS = [0, 50, 100, 200, 300], DESV = [2, 5, 10, 20];
+if (!DESV.includes(ST.corredor)) ST.corredor = 5;
+function marcarOpc() {
+  const otra = !AUTS.includes(ST.aut);
+  document.querySelectorAll("#segAut button").forEach(b => b.classList.toggle("on", !otra && +b.dataset.v === ST.aut));
+  $("autonomia").value = otra ? ST.aut : ""; $("autonomia").classList.toggle("on", otra);
+  document.querySelectorAll("#segDes button").forEach(b => b.classList.toggle("on", +b.dataset.v === ST.corredor));
+  $("t24").classList.toggle("on", ST.s24); $("t24").setAttribute("aria-pressed", ST.s24);
+}
+const recalc = () => { guardarST(); marcarOpc(); if (modo === "ruta" && ruta) evaluar(); };
+document.querySelectorAll("#segAut button").forEach(b => b.onclick = () => { ST.aut = +b.dataset.v; recalc(); });
+$("autonomia").addEventListener("input", () => {
+  ST.aut = Math.max(0, Math.round(+$("autonomia").value || 0)); guardarST();
+  const otra = !!$("autonomia").value;
+  $("autonomia").classList.toggle("on", otra);
+  document.querySelectorAll("#segAut button").forEach(b => b.classList.toggle("on", !otra && +b.dataset.v === 0));
 });
-$("btnAjustes").onclick = () => { $("ajustes").hidden = false; };
-$("ajOk").onclick = () => { $("ajustes").hidden = true; };
-$("ajustes").addEventListener("click", ev => { if (ev.target === $("ajustes")) $("ajustes").hidden = true; });
+$("autonomia").addEventListener("change", () => { if (modo === "ruta" && ruta) evaluar(); });
+document.querySelectorAll("#segDes button").forEach(b => b.onclick = () => { ST.corredor = +b.dataset.v; recalc(); });
+$("t24").onclick = () => { ST.s24 = !ST.s24; guardarST(); marcarOpc(); deseleccionar(); if (modo === "ruta" && ruta) evaluar(); else pintar(); };
+["litros", "consumo"].forEach(id => { $(id).value = ST[id]; $(id).addEventListener("change", () => { ST[id] = +$(id).value || 0; recalc(); }); });
+$("masOpc").onclick = () => {
+  const abrir = $("opcExtra").hidden;
+  $("opcExtra").hidden = !abrir;
+  $("masOpc").textContent = "Mi coche y enlace de Google Maps " + (abrir ? "▴" : "▾");
+};
 function msgEnlace(t, err) { $("estadoEnlace").textContent = t; $("estadoEnlace").classList.toggle("err", !!err); }
 $("enlace").addEventListener("input", () => {
   const txt = $("enlace").value;
@@ -764,7 +873,7 @@ $("enlace").addEventListener("input", () => {
   $("origen").value = r.origen; $("destino").value = r.destino;
   delete elegidos.origen; delete elegidos.destino;
   msgEnlace("Leído. Se ignoran las paradas intermedias.");
-  $("ajustes").hidden = true; abrirForm(); calcular();
+  calcular();
 });
 
 /* ---------- ubicación, avisos y PWA ---------- */
@@ -806,7 +915,7 @@ function mostrarActualizacion(iso) {
   el.title = "Datos del Ministerio: " + t.toLocaleString("es");
   el.classList.toggle("viejo", min > 180);
 }
-marcarChips(); textoPill();
+marcarChips(); marcarOpc(); textoPill();
 try {                                          // recuerda el último origen
   const o = JSON.parse(localStorage.getItem("gas.origen") || "null");
   if (o && o.texto) { $("origen").value = o.texto; elegidos.origen = { lat: o.lat, lon: o.lon, nombre: o.texto, texto: o.texto }; }
@@ -814,6 +923,7 @@ try {                                          // recuerda el último origen
 fetch("data/gasolineras.json", { cache: "no-cache" }).then(r => r.json()).then(d => {
   estaciones = d.estaciones;
   for (const e of estaciones) porId.set(e.id, e);
+  construirMunicipios();
   mostrarActualizacion(d.fecha);
   setInterval(() => mostrarActualizacion(d.fecha), 60000);
   pintar();
