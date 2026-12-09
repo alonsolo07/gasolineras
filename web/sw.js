@@ -1,4 +1,4 @@
-const VERSION = "gasolineras-v6";
+const VERSION = "gasolineras-v7";
 const CAPA = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://photon.komoot.io" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-:root { --acc: #0b7a75; --acc2: #095f5b; --amb: #f2a900; --ink: #16211f; --mute: #667572; --linea: #e3e9e7;
+:root { --acc: #0b7a75; --acc2: #095f5b; --amb: #f2a900; --ev: #5b4bdb; --ink: #16211f; --mute: #667572; --linea: #e3e9e7;
   --fd: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif; --fb: "DM Sans", "Segoe UI", system-ui, sans-serif;
   --sa-t: env(safe-area-inset-top, 0px); --sa-b: env(safe-area-inset-bottom, 0px); }
 * { box-sizing: border-box; }
@@ -57,8 +57,37 @@ button { cursor: pointer; }
 .seg input.on { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; }
 .enl { justify-self: start; border: 0; background: none; color: var(--acc); font-weight: 700; padding: 2px 0; font-size: 13px; }
 .nota { display: block; color: var(--mute); font-size: 11.5px; margin-top: 4px; }
-.chip.t24 { border-style: dashed; }
-.chip.t24.on { background: #16211f; border-color: #16211f; border-style: solid; }
+.sel { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.b24 { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 2px dashed #9fb0ab; background: #fff; font-weight: 800; font-size: 11.5px;
+  color: #4a5856; box-shadow: 0 1px 6px rgba(0,0,0,.18); padding: 0; }
+.b24[aria-pressed="true"] { background: #16211f; border: 2px solid #16211f; color: #fff; }
+.sep { flex: none; width: 1.5px; height: 24px; background: #b9c5c1; border-radius: 1px; }
+.fila { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding: 2px 2px 4px; }
+.fila::-webkit-scrollbar { display: none; }
+.c { flex: none; scroll-snap-align: start; padding: 7px 12px; border: 1px solid #cfd8d5; border-radius: 18px; background: #fff; font-weight: 700; font-size: 12.5px;
+  box-shadow: 0 1px 6px rgba(0,0,0,.15); white-space: nowrap; }
+.c.on { background: var(--acc); border-color: var(--acc); color: #fff; }
+.c.ev.on { background: var(--ev); border-color: var(--ev); }
+.b24:focus-visible, .c:focus-visible, .f:focus-visible { outline: 3px solid var(--amb); outline-offset: 2px; }
+.kw { position: absolute; transform: translate(-50%, -50%); padding: 2px 6px; border-radius: 9px; background: #fff; border: 2px solid var(--ev); white-space: nowrap;
+  font-family: var(--fd); font-weight: 800; font-size: 10.5px; color: #2f2690; box-shadow: 0 2px 5px rgba(0,0,0,.25); cursor: pointer; }
+.kw.u { background: var(--ev); color: #fff; }
+.kw.rec { background: #fff7e0; border-color: var(--amb); color: #16211f; font-size: 12.5px; }
+.filt { flex: none; display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; margin: 6px 0 2px; }
+.filt::-webkit-scrollbar { display: none; }
+.f { flex: none; padding: 5px 10px; border-radius: 12px; border: 1px solid #d3cdfa; background: #f4f2ff; color: #3a2fb0; font-weight: 700; font-size: 12px; }
+.f.on { background: var(--ev); border-color: var(--ev); color: #fff; }
+.fsep { flex: none; width: 1px; background: #d3cdfa; margin: 2px; }
+.tag { display: inline-block; margin-left: 5px; padding: 0 5px; border-radius: 6px; background: #eceaff; color: #3a2fb0; font-size: 10px; font-weight: 700; vertical-align: 1px; }
+.precio.ev { color: #2f2690; }
+.precio.sin, .sin { color: #8a9894; font-style: italic; font-size: 13px; font-weight: 600; }
+#misPrecios { margin: 8px 0 4px; padding: 9px 10px; border-radius: 12px; background: #f4f2ff; border: 1px solid #d3cdfa; }
+#misPrecios:empty { display: none; }
+#misPrecios > b { font-size: 12.5px; color: #2f2690; }
+.mpRej { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 5px 10px; align-items: center; margin-top: 6px; font-size: 13px; }
+.mpRej label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mpRej input, .tuPrecio input { width: 100%; padding: 6px 8px; border: 1px solid #d3cdfa; border-radius: 8px; background: #fff; font-weight: 700; }
+.tuPrecio { display: grid; gap: 3px; margin-top: 6px; font-size: 12px; font-weight: 700; color: #3a2fb0; }
 .lim { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; padding: 3px 8px; border-radius: 10px; background: #d73027; color: #fff;
   font-weight: 800; font-size: 11.5px; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 .bts2 { display: grid; grid-template-columns: 2fr 1fr; gap: 8px; }
@@ -78,10 +107,6 @@ button { cursor: pointer; }
 .btn:disabled { background: #8db9b6; cursor: wait; }
 .btn.sec { background: #eef2f0; color: var(--ink); }
 
-#chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 1px 4px; }
-#chips::-webkit-scrollbar { display: none; }
-.chip { flex: none; padding: 7px 13px; border: 1px solid #cfd8d5; border-radius: 18px; background: #fff; font-weight: 700; font-size: 13px; box-shadow: 0 1px 6px rgba(0,0,0,.15); }
-.chip.on { background: var(--acc); border-color: var(--acc); color: #fff; }
 
 /* ---------- hoja inferior ---------- */
 #hoja { position: absolute; z-index: 900; left: 0; right: 0; bottom: 0; max-height: 46vh; display: flex; flex-direction: column;
@@ -173,7 +198,7 @@ body.conTarjeta #hoja { transform: translateY(105%); }
   .modal { align-items: center; }
   .modal .caja { border-radius: 20px; }
 }
-@media (max-width: 700px) { input, button { font-size: 16px; } .chip { font-size: 13px; } }
+@media (max-width: 700px) { input, button { font-size: 16px; } .c { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -208,7 +233,11 @@ body.conTarjeta #hoja { transform: translateY(105%); }
           <div class="seg" id="segDes"><button type="button" data-v="2">2 km</button><button type="button" data-v="5">5 km</button><button type="button" data-v="10">10 km</button><button type="button" data-v="20">20 km</button></div></div>
         <button id="masOpc" class="enl" type="button">Mi coche y enlace de Google Maps ▾</button>
         <div id="opcExtra" hidden>
-          <div class="rejilla">
+          <div class="rejilla soloEV" hidden>
+            <label for="kwh">kWh a cargar<input id="kwh" type="number" inputmode="decimal" min="1"></label>
+            <label for="consEV">Consumo (kWh/100 km)<input id="consEV" type="number" inputmode="decimal" min="5" step="0.5"></label>
+          </div>
+          <div class="rejilla soloGas">
             <label for="litros">Litros a repostar<input id="litros" type="number" inputmode="decimal" min="1"></label>
             <label for="consumo">Consumo (l/100 km)<input id="consumo" type="number" inputmode="decimal" min="1" step="0.1"></label>
           </div>
@@ -221,22 +250,34 @@ body.conTarjeta #hoja { transform: translateY(105%); }
       <div class="bts2"><button id="calcular" class="btn" type="button">BUSCAR</button><button id="cerrarForm" class="btn sec" type="button">Cerrar</button></div>
       <div id="estado"></div>
     </div>
-    <div id="chips" role="group" aria-label="Combustible">
-      <button class="chip" data-p="ga" type="button">Gasóleo A</button>
-      <button class="chip" data-p="g95" type="button">Gasolina 95</button>
-      <button class="chip" data-p="g98" type="button">Gasolina 98</button>
-      <button class="chip" data-p="gb" type="button">Gasóleo B</button>
-      <button class="chip t24" id="t24" type="button">🕐 Solo 24 h</button>
+    <div class="sel">
+      <button class="b24" id="b24" type="button" aria-pressed="false" aria-label="Solo abiertas 24 horas">24h</button>
+      <span class="sep" aria-hidden="true"></span>
+      <div class="fila" id="fila" role="group" aria-label="Combustible">
+        <button class="c" data-p="g95" type="button">Gasolina 95</button>
+        <button class="c" data-p="g98" type="button">Gasolina 98</button>
+        <button class="c" data-p="ga" type="button">Gasóleo A</button>
+        <button class="c" data-p="gb" type="button">Gasóleo B</button>
+        <button class="c ev" data-p="ev" type="button" aria-label="Eléctrico">⚡</button>
+      </div>
     </div>
   </div>
+
+  <div id="hoja">  </div>
 
   <div id="hoja">
     <button id="asa" type="button" aria-label="Plegar o desplegar la lista"><span></span></button>
     <div id="hCab"><span id="hTitulo">Más baratas a la vista</span><span id="act"></span></div>
     <div id="escala" title=""><span id="pmin"></span><i id="barraC"></i><span id="pmax"></span></div>
+    <div id="filtEV" class="filt" role="group" aria-label="Filtros de cargadores" hidden>
+      <button class="f" data-pot="0" type="button">Todas</button><button class="f" data-pot="50" type="button">Rápida ≥ 50 kW</button><button class="f" data-pot="150" type="button">Ultra ≥ 150 kW</button>
+      <span class="fsep" aria-hidden="true"></span>
+      <button class="f" data-con="CCS" type="button">CCS</button><button class="f" data-con="T2" type="button">Tipo 2</button><button class="f" data-con="CHAdeMO" type="button">CHAdeMO</button>
+    </div>
     <div id="hCuerpo">
       <div id="resumen"></div>
       <ul id="lista"></ul>
+      <div id="misPrecios"></div>
     </div>
     <div id="pie"></div>
   </div>
@@ -278,8 +319,9 @@ function hm(min) { const h = Math.floor(min / 60), m = Math.round(min % 60); ret
 const NOMBRES = { ga: "Gasóleo A", g95: "Gasolina 95", g98: "Gasolina 98", gb: "Gasóleo B" };
 
 /* ---------- ajustes guardados (solo en este navegador) ---------- */
-const ST = { litros: 40, consumo: 6.5, corredor: 5, aut: 0, s24: false, prod: "ga" };
+const ST = { litros: 40, consumo: 6.5, kwh: 40, consEV: 17, corredor: 5, aut: 0, s24: false, prod: "ga", evPot: 0, evCon: [] };
 try { Object.assign(ST, JSON.parse(localStorage.getItem("gas.ajustes") || "{}")); delete ST.eurh; } catch (_) {}
+if (!Array.isArray(ST.evCon)) ST.evCon = [];
 const guardarST = () => { try { localStorage.setItem("gas.ajustes", JSON.stringify(ST)); } catch (_) {} };
 
 /* ---------- mapa ---------- */
@@ -330,6 +372,54 @@ function etiqueta(e, p, c, rec = false) {
 const punto = (e, p, c, r) => L.circleMarker([e.lat, e.lon], { radius: r, stroke: false, fillColor: color(p, c), fillOpacity: 0.9,
   bubblingMouseEvents: false }).on("click", () => seleccionar(e));
 
+
+/* ---------- cargadores eléctricos ---------- */
+const esEV = () => ST.prod === "ev";
+const titulo = e => e.rotulo || e.nombre || e.op || "Cargador";
+let PRE = {};
+try { PRE = JSON.parse(localStorage.getItem("gas.precios") || "{}") || {}; } catch (_) {}
+const precio = c => { const v = PRE[norm(c.op || "?")]; return typeof v === "number" ? v : null; };
+function ponPrecio(op, v) {
+  const k = norm(op || "?");
+  if (v > 0) PRE[k] = v; else delete PRE[k];
+  try { localStorage.setItem("gas.precios", JSON.stringify(PRE)); } catch (_) {}
+}
+const pkwh = p => p.toFixed(2).replace(".", ",") + " €";
+const NCON = { CCS: "CCS", T2: "Tipo 2", CHAdeMO: "CHAdeMO", Tesla: "Tesla", Schuko: "Schuko", Otro: "Otro" };
+function conPrincipal(c) {
+  for (const k of ["CCS", "CHAdeMO", "T2", "Tesla", "Schuko", "Otro"]) if (c.con && c.con[k]) return `${NCON[k]} ×${c.con[k]}`;
+  return `${c.n || 1} punto${(c.n || 1) > 1 ? "s" : ""}`;
+}
+const conTodos = c => Object.entries(c.con || {}).map(([k, v]) => `${NCON[k] || k} ×${v}`).join(" · ") || `${c.n || 1} puntos`;
+const kwColor = kw => kw >= 150 ? "#2f2690" : kw >= 50 ? "#5b4bdb" : kw >= 22 ? "#8a7ef0" : "#b3abf2";
+const kwTxt = kw => kw ? `${Math.round(kw)} kW` : "¿kW?";
+function evOk(c) {
+  if ((c.kw || 0) < ST.evPot) return false;
+  if (ST.evCon.length && !ST.evCon.some(k => c.con && c.con[k])) return false;
+  return !ST.s24 || c.h24;
+}
+let cargadores = null, fechaEV = null, cargandoEV = null;
+function cargarEV() {
+  if (cargadores) return Promise.resolve();
+  if (!cargandoEV) cargandoEV = fetch("data/cargadores.json", { cache: "no-cache" })
+    .then(r => { if (!r.ok) throw new Error("sin datos"); return r.json(); })
+    .then(d => { cargadores = d.cargadores || []; fechaEV = d.fecha; for (const c of cargadores) porId.set(c.id, c); actualizarAct(); })
+    .catch(e => { cargandoEV = null; throw e; });
+  return cargandoEV;
+}
+function etiquetaEV(c, rec = false) {
+  const ic = L.divIcon({ className: "etiq", iconSize: [0, 0],
+    html: `<span class="kw${c.kw >= 150 ? " u" : ""}${rec ? " rec" : ""}">${kwTxt(c.kw)}${rec ? " ★" : ""}</span>` });
+  return L.marker([c.lat, c.lon], { icon: ic, zIndexOffset: rec ? 1000 : Math.round(c.kw || 0), keyboard: false }).on("click", () => seleccionar(c));
+}
+const puntoEV = (c, r) => L.circleMarker([c.lat, c.lon], { radius: r, stroke: false, fillColor: kwColor(c.kw || 0), fillOpacity: 0.9,
+  bubblingMouseEvents: false }).on("click", () => seleccionar(c));
+function costeDe(e, extraKm) {
+  if (e.kw !== undefined) { const p = precio(e); return p == null ? null : ST.kwh * p + extraKm * ST.consEV / 100 * p; }
+  const p = e[ST.prod]; return ST.litros * p + extraKm * ST.consumo / 100 * p;
+}
+async function refrescar() { if (modo === "ruta" && ruta) await evaluar(); else pintar(); }
+
 /* ---------- enlaces para abrir en otras apps ---------- */
 function enlaces(e) {
   const waze = `https://waze.com/ul?ll=${e.lat},${e.lon}&navigate=yes`;
@@ -349,8 +439,8 @@ function enlaces(e) {
 }
 function abrirExportar(e) {
   const l = enlaces(e);
-  $("exTitulo").textContent = l.conParada ? "Abrir ruta con parada en…" : "Cómo llegar a " + e.rotulo;
-  $("exSub").textContent = l.conParada ? `${e.rotulo} (${e.mun}) entre tu origen y tu destino.` : `${e.rotulo} · ${e.mun}`;
+  $("exTitulo").textContent = l.conParada ? "Abrir ruta con parada en…" : "Cómo llegar a " + titulo(e);
+  $("exSub").textContent = l.conParada ? `${titulo(e)} (${e.mun || e.op || ""}) entre tu origen y tu destino.` : `${titulo(e)} · ${e.mun || e.op || ""}`;
   $("exG").href = l.google; $("exA").href = l.apple; $("exW").href = l.waze;
   $("exW").textContent = l.conParada ? "Waze (solo hasta la parada)" : "Waze";
   $("exUrl").hidden = true; $("exC").textContent = "Copiar enlace";
@@ -364,13 +454,28 @@ function abrirExportar(e) {
 $("exX").onclick = () => { $("exportar").hidden = true; };
 $("exportar").addEventListener("click", ev => { if (ev.target === $("exportar")) $("exportar").hidden = true; });
 
-/* ---------- tarjeta de la gasolinera elegida ---------- */
+/* ---------- tarjeta de la gasolinera o cargador elegido ---------- */
 function renderTarjeta(e) {
   const r = modo === "ruta" ? resultados.get(e.id) : null;
-  const extra = r ? `<div class="ext">+${km1(r.extraKm)} km · +${Math.round(r.extraMin)} min${r.aprox ? " (est.)" : ""} · repostar ${ST.litros} l: <b>${eur(r.coste)}</b></div>` : "";
-  $("tarjeta").innerHTML = `<div class="cabT"><b>${esc(e.rotulo)}</b><span class="precio" style="color:${color(e[ST.prod], escala)}">${p3(e[ST.prod])}</span></div>` +
-    `<small>${esc(e.mun)} · ${esc(e.dir)}</small><small>${esc(e.horario)}</small>${extra}` +
-    `<div class="bts"><button class="btn" id="ir" type="button">Ir</button><button class="btn sec" id="cerrarT" type="button">Cerrar</button></div>`;
+  const bts = `<div class="bts"><button class="btn" id="ir" type="button">Ir</button><button class="btn sec" id="cerrarT" type="button">Cerrar</button></div>`;
+  if (e.kw !== undefined) {
+    const p = precio(e);
+    const extra = r ? `<div class="ext">+${km1(r.extraKm)} km · +${Math.round(r.extraMin)} min${r.aprox ? " (est.)" : ""} · cargar ${ST.kwh} kWh: <b>${r.coste != null ? eur(r.coste) : "pon tu precio"}</b></div>` : "";
+    $("tarjeta").innerHTML = `<div class="cabT"><b>${esc(titulo(e))}</b><span class="precio ${p != null ? "ev" : "sin"}">${p != null ? pkwh(p) : "sin precio"}</span></div>` +
+      `<small>${esc(e.op || "Operador desconocido")}${e.mun ? " · " + esc(e.mun) : ""}</small>` +
+      `<small>${kwTxt(e.kw)} · ${esc(conTodos(e))}${e.h24 ? " · 24 h" : ""}</small>${extra}` +
+      `<label class="tuPrecio" for="tpIn">Tu precio en ${esc(e.op || "este operador")} (€/kWh)` +
+      `<input id="tpIn" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Ej.: 0,49" value="${p ?? ""}"></label>` + bts;
+    $("tpIn").onchange = async () => {
+      ponPrecio(e.op, +$("tpIn").value || 0);
+      await refrescar();
+      if (selId === e.id) { renderTarjeta(e); if (modo === "ruta" && ruta) rutaAlternativa(e); }
+    };
+  } else {
+    const extra = r ? `<div class="ext">+${km1(r.extraKm)} km · +${Math.round(r.extraMin)} min${r.aprox ? " (est.)" : ""} · repostar ${ST.litros} l: <b>${eur(r.coste)}</b></div>` : "";
+    $("tarjeta").innerHTML = `<div class="cabT"><b>${esc(e.rotulo)}</b><span class="precio" style="color:${color(e[ST.prod], escala)}">${p3(e[ST.prod])}</span></div>` +
+      `<small>${esc(e.mun)} · ${esc(e.dir)}</small><small>${esc(e.horario)}</small>${extra}` + bts;
+  }
   $("tarjeta").hidden = false;
   $("ir").onclick = () => abrirExportar(e);
   $("cerrarT").onclick = deseleccionar;
@@ -407,7 +512,7 @@ async function rutaAlternativa(e) {
     capaAlt.clearLayers();
     L.polyline(r.geometry.coordinates.map(([lo, la]) => [la, lo]), { color: "#ef6c00", weight: 5, opacity: 0.85, dashArray: "8 8", interactive: false }).addTo(capaAlt);
     const extraKm = Math.max(0, (r.distance - ruta.metros) / 1000), extraMin = Math.max(0, (r.duration - ruta.seg) / 60);
-    const coste = ST.litros * e[ST.prod] + extraKm * ST.consumo / 100 * e[ST.prod];
+    const coste = costeDe(e, extraKm);
     const prev = resultados.get(id);
     if (prev) Object.assign(prev, { extraKm, extraMin, aprox: false, coste });
     else resultados.set(id, { extraKm, extraMin, aprox: false, coste });
@@ -427,9 +532,12 @@ function pintarLista(ordenadas, prod, c) {
 }
 function pintar() {
   if (modo !== "vista") return;
+  if (esEV()) { pintarEV(); return; }
+  $("misPrecios").innerHTML = "";
   const prod = ST.prod, b = map.getBounds();
   const visibles = estaciones.filter(e => e[prod] != null && (!ST.s24 || es24(e)) && b.contains([e.lat, e.lon]));
   capa.clearLayers(); capaEti.clearLayers();
+  $("hTitulo").textContent = "Más baratas a la vista";
   $("pie").innerHTML = pieBase(`${visibles.length.toLocaleString("es")} gasolineras a la vista`);
   if (!visibles.length) { $("lista").innerHTML = '<li class="vacio">No hay gasolineras en esta zona.</li>'; return; }
   const c = cortes(visibles.map(e => e[prod]));
@@ -442,8 +550,55 @@ function pintar() {
   leyenda(c, visibles.map(e => e[prod]));
   if (!congelarLista) pintarLista(orden, prod, c); else marcarActiva(false);
 }
+const cmpEV = (a, b) => (b.kw || 0) - (a.kw || 0) || (precio(a) ?? 9) - (precio(b) ?? 9);
+function precioCelda(c) {
+  const p = precio(c);
+  return p != null ? `<span class="precio ev">${pkwh(p)}<small>tu precio/kWh</small></span>` : `<span class="precio sin">sin precio<small>añádelo</small></span>`;
+}
+const filaEV = c => `<li data-id="${esc(c.id)}"><span class="dato"><b>${esc(titulo(c))}<span class="tag">${esc(conPrincipal(c))}</span></b>` +
+  `<small>${esc(c.mun || c.op || "")} · ${kwTxt(c.kw)}${c.h24 ? " · 24 h" : ""}</small></span>${precioCelda(c)}</li>`;
+function pintarMisPrecios(ops) {
+  const vistos = [];
+  for (const o of ops) if (o && !vistos.some(v => norm(v) === norm(o))) vistos.push(o);
+  const lista = vistos.slice(0, 6);
+  if (!lista.length) { $("misPrecios").innerHTML = ""; return; }
+  $("misPrecios").innerHTML = `<b>Mis precios por operador (€/kWh)</b><div class="mpRej">` + lista.map((o, i) => {
+    const p = PRE[norm(o)];
+    return `<label for="mp${i}">${esc(o)}</label><input id="mp${i}" data-op="${esc(o)}" type="number" inputmode="decimal" step="0.01" min="0" placeholder="sin precio" value="${p ?? ""}">`;
+  }).join("") + `</div><small class="nota">El listado oficial no trae precios: apúntalos desde la app o el cargador de cada operador.</small>`;
+}
+$("misPrecios").addEventListener("change", async ev => {
+  const i = ev.target.closest("input[data-op]"); if (!i) return;
+  ponPrecio(i.dataset.op, +i.value || 0);
+  await refrescar();
+});
+async function pintarEV() {
+  $("hTitulo").textContent = "Cargadores a la vista";
+  if (!cargadores) {
+    $("lista").innerHTML = '<li class="vacio">Cargando cargadores…</li>';
+    try { await cargarEV(); }
+    catch (_) { $("lista").innerHTML = '<li class="vacio">Aún no hay datos de cargadores publicados. Se descargan una vez al día.</li>'; return; }
+    if (!esEV() || modo !== "vista") return;
+  }
+  const b = map.getBounds();
+  const vis = cargadores.filter(c => evOk(c) && b.contains([c.lat, c.lon]));
+  capa.clearLayers(); capaEti.clearLayers();
+  $("pie").innerHTML = pieBase(`${vis.length.toLocaleString("es")} cargadores a la vista`, true);
+  if (!vis.length) { $("lista").innerHTML = '<li class="vacio">No hay cargadores con esos filtros en esta zona.</li>'; $("misPrecios").innerHTML = ""; return; }
+  const orden = [...vis].sort(cmpEV);
+  const z = map.getZoom(), nEti = z >= 13 ? 60 : z >= 10 ? 40 : 0;
+  const conEti = new Set(orden.slice(0, nEti).map(c => c.id));
+  const radio = z > 11 ? 6 : 3;
+  for (const c of vis) if (!conEti.has(c.id)) puntoEV(c, radio).addTo(capa);
+  for (const c of orden.slice(0, nEti)) etiquetaEV(c).addTo(capaEti);
+  if (congelarLista) { marcarActiva(false); return; }
+  const top = orden.slice(0, TOP);
+  $("lista").innerHTML = top.map(filaEV).join("");
+  pintarMisPrecios(top.map(c => c.op));
+  marcarActiva(false);
+}
 const es24 = e => /24\s*H/i.test(e.horario || "");
-const pieBase = txt => `${txt} · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Datos: MITECO · Rutas: OSRM · v6`;
+const pieBase = (txt, ev) => `${txt} · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Datos: ${ev ? "DGT · MITERD" : "MITECO"} · Rutas: OSRM · v7`;
 
 /* ---------- buscar lugares ---------- */
 async function geocodificar(txt) {
@@ -702,7 +857,7 @@ async function calcular() {
   }
 }
 function quitarRuta() {
-  ruta = null; modo = "vista"; resultados = new Map(); capaLim.clearLayers();
+  ruta = null; modo = "vista"; resultados = new Map(); capaLim.clearLayers(); $("quitar")?.remove();
   capaRuta.clearLayers(); deseleccionar(); capaEti.clearLayers();
   $("resumen").innerHTML = ""; textoPill(); pintar();
 }
@@ -711,23 +866,34 @@ function quitarRuta() {
 async function evaluar() {
   if (!ruta) return;
   modo = "ruta";
-  const prod = ST.prod, litros = ST.litros, cons = ST.consumo, maxD = ST.corredor || 5;
+  const ev = esEV();
+  if (ev) {
+    try { await cargarEV(); }
+    catch (_) {
+      $("hTitulo").textContent = "En tu ruta"; $("resumen").innerHTML = "";
+      $("lista").innerHTML = '<li class="vacio">Aún no hay datos de cargadores publicados.</li>';
+      $("quitar")?.remove(); añadirQuitar(); return;
+    }
+  }
+  const prod = ST.prod, maxD = ST.corredor || 5;
   const kmRuta = ruta.metros / 1000;
   const alc = ST.aut > 0 ? ST.aut * 0.9 : Infinity;          // 10 % de margen de seguridad
   capaLim.clearLayers();
   if (alc < kmRuta) {
     const pt = puntoEnKm(alc);
-    if (pt) L.marker(pt, { icon: L.divIcon({ className: "etiq", iconSize: [0, 0], html: '<span class="lim">⛽ Límite de autonomía</span>' }), interactive: false, zIndexOffset: 2000 }).addTo(capaLim);
+    if (pt) L.marker(pt, { icon: L.divIcon({ className: "etiq", iconSize: [0, 0], html: `<span class="lim">${ev ? "⚡" : "⛽"} Límite de autonomía</span>` }), interactive: false, zIndexOffset: 2000 }).addTo(capaLim);
   }
-  const notaAut = ST.aut <= 0 ? "" : alc >= kmRuta ? `Con ${ST.aut} km de autonomía llegas al destino sin repostar.`
+  const verbo = ev ? "cargar" : "repostar";
+  const notaAut = ST.aut <= 0 ? "" : alc >= kmRuta ? `Con ${ST.aut} km de autonomía llegas al destino sin ${verbo}.`
     : `Con ${ST.aut} km de autonomía buscamos hasta el km ${Math.round(alc)} (10 % de margen).`;
   const { s, n, w, e } = ruta.bb;
   const dLat = maxD / 110.57, dLon = maxD / ruta.kx;
   const corredor = [];
-  for (const st of estaciones) {
-    const p = st[prod];
-    if (p == null || st.lat < s - dLat || st.lat > n + dLat || st.lon < w - dLon || st.lon > e + dLon) continue;
-    if (ST.s24 && !es24(st)) continue;
+  for (const st of (ev ? cargadores : estaciones)) {
+    if (st.lat < s - dLat || st.lat > n + dLat || st.lon < w - dLon || st.lon > e + dLon) continue;
+    let p;
+    if (ev) { if (!evOk(st)) continue; p = precio(st); }
+    else { p = st[prod]; if (p == null || (ST.s24 && !es24(st))) continue; }
     const { d, along } = distARuta(st.lat, st.lon);
     if (d > maxD || along + d > alc) continue;
     const extraKm = d < 0.15 ? 0 : 2 * d * 1.4;
@@ -735,16 +901,17 @@ async function evaluar() {
   }
   capa.clearLayers(); capaEti.clearLayers(); capaAlt.clearLayers(); resultados = new Map();
   if (!corredor.length) {
-    $("hTitulo").textContent = "Gasolineras en tu ruta"; $("resumen").innerHTML = "";
-    $("lista").innerHTML = `<li class="vacio">${ST.aut > 0 && alc < kmRuta ? `Ninguna gasolinera alcanzable antes del km ${Math.round(alc)} con ${maxD} km de desvío.` : "No hay gasolineras en ese corredor."} Prueba con más desvío${ST.s24 ? " o quita «Solo 24 h»" : ""}.</li>`;
+    const nada = ev ? "Ningún cargador" : "Ninguna gasolinera";
+    $("hTitulo").textContent = "En tu ruta"; $("resumen").innerHTML = ""; $("misPrecios").innerHTML = "";
+    $("lista").innerHTML = `<li class="vacio">${ST.aut > 0 && alc < kmRuta ? `${nada} alcanzable antes del km ${Math.round(alc)} con ${maxD} km de desvío.` : `${nada} en ese corredor.`} Prueba con más desvío${ST.s24 ? " o quita «24h»" : ""}${ev ? " o menos filtros" : ""}.</li>`;
     $("quitar")?.remove(); añadirQuitar();
     return;
   }
-  const coste = c => litros * c.p + c.extraKm * cons / 100 * c.p;
-  corredor.forEach(c => { c.coste = coste(c); });
-  const cand = new Set([...corredor].sort((a, b) => a.coste - b.coste).slice(0, 12));
+  corredor.forEach(c => { c.coste = costeDe(c.e, c.extraKm); });
+  const clave = c => c.coste ?? (1e6 - (c.e.kw || 0));       // sin precio: detrás, por potencia
+  const cand = new Set([...corredor].sort((a, b) => clave(a) - clave(b)).slice(0, 12));
   [...corredor].sort((a, b) => a.d - b.d).slice(0, 3).forEach(c => cand.add(c));
-  cand.add([...corredor].sort((a, b) => a.p - b.p)[0]);
+  cand.add(ev ? [...corredor].sort((a, b) => (b.e.kw || 0) - (a.e.kw || 0))[0] : [...corredor].sort((a, b) => a.p - b.p)[0]);
   const lista = [...cand];
   let hechas = 0, idx = 0;
   const trabajar = async () => {
@@ -758,17 +925,18 @@ async function evaluar() {
       }
       const dv = cacheDesvio.get(k);
       if (dv) { c.extraKm = dv.extraKm; c.extraMin = dv.extraMin; c.aprox = false; }
-      c.coste = coste(c);
+      c.coste = costeDe(c.e, c.extraKm);
       estado(`Afinando desvíos reales… ${++hechas}/${lista.length}`);
     }
   };
   await Promise.all([trabajar(), trabajar(), trabajar()]);
+  estado("");
   lista.forEach(c => resultados.set(c.e.id, c));
-  const orden = [...lista].sort((a, b) => a.coste - b.coste);
+  const orden = [...lista].sort((a, b) => clave(a) - clave(b));
   const mejor = orden[0];
-  const mano = [...lista].sort((a, b) => a.extraKm - b.extraKm || a.p - b.p)[0];
-  const barata = [...lista].sort((a, b) => a.p - b.p)[0];
-  pintarRecomendacion({ orden, mejor, mano, barata, litros, corredor, notaAut });
+  const mano = [...lista].sort((a, b) => a.extraKm - b.extraKm || clave(a) - clave(b))[0];
+  const barata = ev ? [...lista].sort((a, b) => (b.e.kw || 0) - (a.e.kw || 0))[0] : [...lista].sort((a, b) => a.p - b.p)[0];
+  pintarRecomendacion({ ev, orden, mejor, mano, barata, corredor, notaAut });
 }
 function añadirQuitar() {
   const b = document.createElement("button");
@@ -776,37 +944,56 @@ function añadirQuitar() {
   b.onclick = quitarRuta;
   $("hCab").insertBefore(b, $("act"));
 }
-function pintarRecomendacion({ orden, mejor, mano, barata, litros, corredor, notaAut }) {
-  const c5 = cortes(corredor.map(c => c.p));
+function pintarRecomendacion({ ev, orden, mejor, mano, barata, corredor, notaAut }) {
   const enOrden = new Set(orden.map(c => c.e.id));
-  for (const c of corredor) if (!enOrden.has(c.e.id)) punto(c.e, c.p, c5, 3).addTo(capa);
-  for (const c of orden) etiqueta(c.e, c.p, c5, c === mejor).addTo(capaEti);
-  leyenda(c5, corredor.map(c => c.p));
-
+  let c5 = [];
+  if (ev) {
+    for (const c of corredor) if (!enOrden.has(c.e.id)) puntoEV(c.e, 4).addTo(capa);
+    for (const c of orden) etiquetaEV(c.e, c === mejor).addTo(capaEti);
+  } else {
+    c5 = cortes(corredor.map(c => c.p));
+    for (const c of corredor) if (!enOrden.has(c.e.id)) punto(c.e, c.p, c5, 3).addTo(capa);
+    for (const c of orden) etiqueta(c.e, c.p, c5, c === mejor).addTo(capaEti);
+    leyenda(c5, corredor.map(c => c.p));
+  }
+  const precioTxt = c => ev ? (c.p != null ? pkwh(c.p) + "/kWh" : "sin precio") : p3(c.p) + " €/l";
   $("hTitulo").textContent = "En tu ruta";
   $("quitar")?.remove(); añadirQuitar();
-  let txt = `<b>${km1(ruta.metros / 1000)} km · ${hm(ruta.seg / 60)}</b> · ${corredor.length} gasolineras en el corredor`;
+  let txt = `<b>${km1(ruta.metros / 1000)} km · ${hm(ruta.seg / 60)}</b> · ${corredor.length} ${ev ? "cargadores" : "gasolineras"} en el corredor`;
   if (notaAut) txt += `<br>${notaAut}`;
-  if (mejor !== mano) txt += `<br>Ahorras <span class="ahorro">${eur(mano.coste - mejor.coste)}</span> frente a la más a mano (${esc(mano.e.rotulo)}, ${p3(mano.p)} €/l).`;
-  else txt += `<br>Es también la que menos te desvía: no compensa desviarse más.`;
-  if (barata !== mejor) txt += `<br>La más barata (${esc(barata.e.rotulo)}, ${p3(barata.p)} €/l) te costaría ${eur(barata.coste)} por +${km1(barata.extraKm)} km.`;
+  if (ev && mejor.coste == null) txt += `<br>Ningún cargador de la ruta tiene tu precio apuntado: van ordenados por potencia. Apunta precios abajo o en la tarjeta.`;
+  else if (mejor === mano) txt += `<br>Es también ${ev ? "el" : "la"} que menos te desvía: no compensa desviarse más.`;
+  else if (mano.coste != null) txt += `<br>Ahorras <span class="ahorro">${eur(mano.coste - mejor.coste)}</span> frente ${ev ? "al más" : "a la más"} a mano (${esc(titulo(mano.e))}, ${precioTxt(mano)}).`;
+  if (barata !== mejor) txt += ev ? `<br>El más potente (${esc(titulo(barata.e))}, ${kwTxt(barata.e.kw)}) está a +${km1(barata.extraKm)} km.`
+    : `<br>La más barata (${esc(barata.e.rotulo)}, ${p3(barata.p)} €/l) te costaría ${eur(barata.coste)} por +${km1(barata.extraKm)} km.`;
   $("resumen").innerHTML = txt;
 
   const mostrar = orden.slice(0, TOP_RUTA);
   [mano, barata].forEach(c => { if (!mostrar.includes(c)) mostrar.push(c); });
   const detalle = c => c.extraKm < 0.15 ? "en ruta" : `+${km1(c.extraKm)} km · +${Math.round(c.extraMin)} min`;
-  $("lista").innerHTML = mostrar.map((c, i) => {
-    if (c === mejor) return `<li class="rec" data-id="${esc(c.e.id)}"><span class="et">RECOMENDADA</span>` +
-      `<div class="rr"><b>${esc(c.e.rotulo)} · ${esc(c.e.mun)}</b><span class="precio" style="color:${color(c.p, c5)}">${p3(c.p)}</span></div>` +
-      `<small>${detalle(c)} · repostar ${litros} l: <b>${eur(c.coste)}</b></small>` +
-      `<button class="btn" data-ir="${esc(c.e.id)}" type="button">Ir</button></li>`;
-    const etq = (c === mano ? '<span class="badge">Más a mano</span>' : "") + (c === barata ? '<span class="badge">Más barata</span>' : "");
-    const dif = c.coste - mejor.coste;
+  $("lista").innerHTML = mostrar.map(c => {
+    const nom = esc(titulo(c.e)) + (c.e.mun ? " · " + esc(c.e.mun) : "");
+    if (c === mejor) {
+      const pr = ev ? (c.p != null ? `<span class="precio ev">${pkwh(c.p)}</span>` : `<span class="precio sin">sin precio</span>`)
+        : `<span class="precio" style="color:${color(c.p, c5)}">${p3(c.p)}</span>`;
+      const sub = ev ? `${detalle(c)} · ${kwTxt(c.e.kw)} · cargar ${ST.kwh} kWh: <b>${c.coste != null ? eur(c.coste) : "pon tu precio"}</b>`
+        : `${detalle(c)} · repostar ${ST.litros} l: <b>${eur(c.coste)}</b>`;
+      return `<li class="rec" data-id="${esc(c.e.id)}"><span class="et">${ev ? "RECOMENDADO" : "RECOMENDADA"}</span>` +
+        `<div class="rr"><b>${nom}</b>${pr}</div><small>${sub}</small>` +
+        `<button class="btn" data-ir="${esc(c.e.id)}" type="button">Ir</button></li>`;
+    }
+    const etq = (c === mano ? `<span class="badge">Más a mano</span>` : "") + (c === barata ? `<span class="badge">${ev ? "Más potente" : "Más barata"}</span>` : "");
+    const dif = c.coste != null && mejor.coste != null ? c.coste - mejor.coste : 0;
+    const der = ev
+      ? (c.coste != null ? `<span class="precio">${eur(c.coste)}<small>${pkwh(c.p)}/kWh${dif > 0.005 ? " · +" + eur(dif) : ""}</small></span>`
+                         : `<span class="precio ev">${kwTxt(c.e.kw)}<small>sin precio</small></span>`)
+      : `<span class="precio">${eur(c.coste)}<small>${p3(c.p)} €/l${dif > 0.005 ? " · +" + eur(dif) : ""}</small></span>`;
     return `<li data-id="${esc(c.e.id)}"><span class="pos">${orden.indexOf(c) + 1}</span>` +
-      `<span class="dato"><b>${esc(c.e.rotulo)}${etq}</b><small>${esc(c.e.mun)} · km ${Math.round(c.along)} · ${detalle(c)}</small></span>` +
-      `<span class="precio">${eur(c.coste)}<small>${p3(c.p)} €/l${dif > 0.005 ? " · +" + eur(dif) : ""}</small></span></li>`;
+      `<span class="dato"><b>${esc(titulo(c.e))}${ev ? `<span class="tag">${esc(conPrincipal(c.e))}</span>` : ""}${etq}</b>` +
+      `<small>${esc(c.e.mun || c.e.op || "")} · km ${Math.round(c.along)} · ${detalle(c)}</small></span>${der}</li>`;
   }).join("");
-  $("pie").innerHTML = pieBase(`${orden.length} evaluadas a ≤ ${ST.corredor} km de la ruta`);
+  if (ev) pintarMisPrecios(mostrar.map(c => c.e.op)); else $("misPrecios").innerHTML = "";
+  $("pie").innerHTML = pieBase(`${orden.length} evaluad${ev ? "os" : "as"} a ≤ ${ST.corredor} km de la ruta`, ev);
   marcarActiva(false);
 }
 $("lista").addEventListener("click", ev => {
@@ -819,11 +1006,30 @@ $("lista").addEventListener("click", ev => {
   if (ir) abrirExportar(e);
 });
 
-/* ---------- combustible y hoja ---------- */
-function marcarChips() { document.querySelectorAll(".chip[data-p]").forEach(b => b.classList.toggle("on", b.dataset.p === ST.prod)); }
-document.querySelectorAll(".chip[data-p]").forEach(b => b.onclick = () => {
+/* ---------- combustible, 24h, filtros y hoja ---------- */
+function marcarChips() {
+  const ev = esEV();
+  document.querySelectorAll("#fila .c").forEach(b => b.classList.toggle("on", b.dataset.p === ST.prod));
+  $("b24").setAttribute("aria-pressed", String(!!ST.s24));
+  $("escala").hidden = ev; $("filtEV").hidden = !ev;
+  document.querySelectorAll(".soloGas").forEach(x => { x.hidden = ev; });
+  document.querySelectorAll(".soloEV").forEach(x => { x.hidden = !ev; });
+  document.querySelectorAll("#filtEV [data-pot]").forEach(b => b.classList.toggle("on", +b.dataset.pot === ST.evPot));
+  document.querySelectorAll("#filtEV [data-con]").forEach(b => b.classList.toggle("on", ST.evCon.includes(b.dataset.con)));
+  actualizarAct();
+}
+document.querySelectorAll("#fila .c").forEach(b => b.onclick = () => {
   ST.prod = b.dataset.p; guardarST(); marcarChips(); deseleccionar();
-  if (modo === "ruta") evaluar(); else pintar();
+  b.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+  if (!esEV()) $("misPrecios").innerHTML = "";
+  refrescar();
+});
+$("b24").onclick = () => { ST.s24 = !ST.s24; guardarST(); marcarChips(); deseleccionar(); refrescar(); };
+document.querySelectorAll("#filtEV [data-pot]").forEach(b => b.onclick = () => { ST.evPot = +b.dataset.pot; guardarST(); marcarChips(); deseleccionar(); refrescar(); });
+document.querySelectorAll("#filtEV [data-con]").forEach(b => b.onclick = () => {
+  const k = b.dataset.con;
+  ST.evCon = ST.evCon.includes(k) ? ST.evCon.filter(x => x !== k) : [...ST.evCon, k];
+  guardarST(); marcarChips(); deseleccionar(); refrescar();
 });
 function plegar(v) { $("hoja").classList.toggle("plegada", v); }
 $("asa").onclick = () => plegar(!$("hoja").classList.contains("plegada"));
@@ -838,7 +1044,6 @@ function marcarOpc() {
   document.querySelectorAll("#segAut button").forEach(b => b.classList.toggle("on", !otra && +b.dataset.v === ST.aut));
   $("autonomia").value = otra ? ST.aut : ""; $("autonomia").classList.toggle("on", otra);
   document.querySelectorAll("#segDes button").forEach(b => b.classList.toggle("on", +b.dataset.v === ST.corredor));
-  $("t24").classList.toggle("on", ST.s24); $("t24").setAttribute("aria-pressed", ST.s24);
 }
 const recalc = () => { guardarST(); marcarOpc(); if (modo === "ruta" && ruta) evaluar(); };
 document.querySelectorAll("#segAut button").forEach(b => b.onclick = () => { ST.aut = +b.dataset.v; recalc(); });
@@ -850,8 +1055,7 @@ $("autonomia").addEventListener("input", () => {
 });
 $("autonomia").addEventListener("change", () => { if (modo === "ruta" && ruta) evaluar(); });
 document.querySelectorAll("#segDes button").forEach(b => b.onclick = () => { ST.corredor = +b.dataset.v; recalc(); });
-$("t24").onclick = () => { ST.s24 = !ST.s24; guardarST(); marcarOpc(); deseleccionar(); if (modo === "ruta" && ruta) evaluar(); else pintar(); };
-["litros", "consumo"].forEach(id => { $(id).value = ST[id]; $(id).addEventListener("change", () => { ST[id] = +$(id).value || 0; recalc(); }); });
+["litros", "consumo", "kwh", "consEV"].forEach(id => { $(id).value = ST[id]; $(id).addEventListener("change", () => { ST[id] = +$(id).value || 0; recalc(); }); });
 $("masOpc").onclick = () => {
   const abrir = $("opcExtra").hidden;
   $("opcExtra").hidden = !abrir;
@@ -906,15 +1110,18 @@ if ("serviceWorker" in navigator && (location.protocol === "https:" || location.
 }
 
 /* ---------- datos ---------- */
-function mostrarActualizacion(iso) {
-  const t = new Date(iso), el = $("act");
-  if (isNaN(t)) { el.textContent = ""; return; }
-  const min = Math.max(0, Math.round((Date.now() - t) / 60000));
+let fechaGas = null;
+function actualizarAct() {
+  const ev = esEV(), iso = ev ? fechaEV : fechaGas, el = $("act");
+  const t = new Date(iso);
+  if (!iso || isNaN(t)) { el.textContent = ""; return; }
+  const min = Math.max(0, Math.round((Date.now() - t) / 60000)), lim = ev ? 2880 : 180;
   const hace = min < 2 ? "ahora mismo" : min < 60 ? `hace ${min} min` : min < 2880 ? `hace ${Math.floor(min / 60)} h ${min % 60} min` : `hace ${Math.floor(min / 1440)} días`;
-  el.textContent = "Precios " + hace + (min > 180 ? " ⚠ desfasados" : "");
-  el.title = "Datos del Ministerio: " + t.toLocaleString("es");
-  el.classList.toggle("viejo", min > 180);
+  el.textContent = (ev ? "Datos " : "Precios ") + hace + (min > lim ? " ⚠ desfasados" : "");
+  el.title = (ev ? "Puntos de recarga (DGT): " : "Precios del Ministerio: ") + t.toLocaleString("es");
+  el.classList.toggle("viejo", min > lim);
 }
+setInterval(actualizarAct, 60000);
 marcarChips(); marcarOpc(); textoPill();
 try {                                          // recuerda el último origen
   const o = JSON.parse(localStorage.getItem("gas.origen") || "null");
@@ -924,10 +1131,11 @@ fetch("data/gasolineras.json", { cache: "no-cache" }).then(r => r.json()).then(d
   estaciones = d.estaciones;
   for (const e of estaciones) porId.set(e.id, e);
   construirMunicipios();
-  mostrarActualizacion(d.fecha);
-  setInterval(() => mostrarActualizacion(d.fecha), 60000);
+  fechaGas = d.fecha; actualizarAct();
   pintar();
-}).catch(() => { $("lista").innerHTML = '<li class="vacio">No se pudieron cargar los precios. Reintenta en unos minutos.</li>'; });
+}).catch(() => { if (!esEV()) $("lista").innerHTML = '<li class="vacio">No se pudieron cargar los precios. Reintenta en unos minutos.</li>'; });
+if (esEV()) pintar();
 </script>
 </body>
 </html>
+
