@@ -39,6 +39,16 @@ jobs:
           echo "::warning::El Ministerio no responde; se reutilizan los datos anteriores de $URL"
           curl -fsSL --retry 3 "$URL" -o web/data/gasolineras.json
           test -s web/data/gasolineras.json
+      - name: Descargar cargadores eléctricos (DGT)
+        id: ev
+        continue-on-error: true
+        run: python etl/cargadores.py
+      - name: Si la DGT falla, conservar los cargadores publicados
+        if: steps.ev.outcome == 'failure'
+        run: |
+          URL="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/data/cargadores.json"
+          echo "::warning::Sin cargadores nuevos; se reutilizan los de $URL"
+          curl -fsSL --retry 3 "$URL" -o web/data/cargadores.json || echo "::warning::Todavía no hay cargadores publicados"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: web
