@@ -60,6 +60,15 @@
   .badge.rec { background: #1565c0; color: #fff; }
   .ahorro { color: #2e7d32; }
   #vacio { padding: 8px 12px; color: #777; cursor: default; }
+  .campo { position: relative; }
+  .sug { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; margin-top: 2px; background: #fff;
+    border: 1px solid #c5ccd6; border-radius: 8px; box-shadow: 0 6px 18px rgba(0,0,0,.2); overflow: hidden; }
+  .sug[hidden] { display: none; }
+  .sug div { padding: 9px 10px; cursor: pointer; border-top: 1px solid #f0f2f5; }
+  .sug div:first-child { border-top: 0; }
+  .sug div.on, .sug div:hover { background: #e3effd; }
+  .sug b { display: block; font-weight: 600; }
+  .sug small { color: #666; }
   #act { font-size: 11.5px; color: #2e7d32; margin-top: 4px; font-weight: 600; }
   #act.viejo { color: #c62828; }
   #pie { padding: 6px 12px; font-size: 11px; color: #777; border-top: 1px solid #eee; }
@@ -118,7 +127,7 @@
     </div>
     <div class="leyenda" id="leyenda"></div>
     <div id="rango"></div>
-    <div id="notaEscala">€/litro · cada color agrupa una quinta parte de las gasolineras · v3</div>
+    <div id="notaEscala">€/litro · cada color agrupa una quinta parte de las gasolineras · v4</div>
       <div id="act"></div>
   </div>
 
@@ -128,16 +137,18 @@
         <label for="enlace">Enlace de Google Maps (opcional)</label>
         <input id="enlace" placeholder="Pega aquí un enlace largo de ruta de Google Maps">
       </div>
-      <div>
+      <div class="campo">
         <label for="origen">Origen</label>
         <div class="conBoton">
-          <input id="origen" placeholder="Ciudad, dirección o lat,lon">
+          <input id="origen" placeholder="Ciudad, dirección o lat,lon" autocomplete="off">
           <button type="button" id="miPos" title="Usar mi ubicación">📍 Aquí</button>
         </div>
+        <div class="sug" id="sug-origen" hidden></div>
       </div>
-      <div>
+      <div class="campo">
         <label for="destino">Destino</label>
-        <input id="destino" placeholder="Ciudad, dirección o lat,lon">
+        <input id="destino" placeholder="Ciudad, dirección o lat,lon" autocomplete="off">
+        <div class="sug" id="sug-destino" hidden></div>
       </div>
       <div class="fila2">
         <div><label for="litros">Litros a repostar</label><input id="litros" type="number" min="1" value="40"></div>
@@ -223,6 +234,10 @@ function enlaceGoogle(e) {
   return `https://www.google.com/maps/dir/?api=1&origin=${o.lat},${o.lon}&destination=${d.lat},${d.lon}` +
          `&waypoints=${e.lat},${e.lon}&travelmode=driving`;
 }
+function enlaceApple(e) {
+  const o = ruta.A, d = ruta.B;
+  return `https://maps.apple.com/?saddr=${o.lat},${o.lon}&daddr=${e.lat},${e.lon}+to:${d.lat},${d.lon}&dirflg=d`;
+}
 function enlaceWaze(e) { return `https://waze.com/ul?ll=${e.lat},${e.lon}&navigate=yes`; }
 function copiarEnlace(e, btn) {
   const url = enlaceGoogle(e);
@@ -240,6 +255,7 @@ function popupHtml(e, prod) {
     h += `<div class="acc"><a class="g" href="${enlaceGoogle(e)}" target="_blank" rel="noopener">` +
          `<span class="i">🗺️</span><span><b>Abrir en Google Maps</b><small>${sub}</small></span></a>` +
          `<div class="f"><a href="${enlaceWaze(e)}" target="_blank" rel="noopener">Waze</a>` +
+         `<a href="${enlaceApple(e)}" target="_blank" rel="noopener">Apple Maps</a>` +
          `<button data-copiar="${esc(e.id)}">Copiar enlace</button></div></div>`;
   }
   return h;
@@ -438,7 +454,68 @@ function dibujarRuta() {
   pin(ruta.A, "A", ""); pin(ruta.B, "B", "b");
 }
 
-let datosEnlace = null;                      // origen/destino leídos de un enlace de Google Maps
+let datosEnlace = null;
+
+/* ---------- autocompletado (Photon, basado en OpenStreetMap) ---------- */
+const PHOTON = "https://photon.komoot.io/api/";
+const elegidos = {};
+function elegido(id, txt) { const e = elegidos[id]; return e && e.texto === txt ? e : null; }
+function etiquetaPhoton(f) {
+  const p = f.properties || {};
+  const calle = p.street ? p.street + (p.housenumber ? ", " + p.housenumber : "") : "";
+  const principal = p.name || calle || p.city || "";
+  const resto = [p.name && calle ? calle : "", p.city || p.town || p.village || p.county, p.state]
+    .filter(x => x && x !== principal);
+  return { titulo: principal, detalle: [...new Set(resto)].join(" · ") };
+}
+function autocompletar(id) {
+  const inp = $(id), caja = $("sug-" + id);
+  let t, ctl, items = [], sel = -1;
+  const cerrar = () => { caja.hidden = true; sel = -1; };
+  const marcar = () => [...caja.children].forEach((d, i) => d.classList.toggle("on", i === sel));
+  const elegir = i => {
+    const it = items[i]; if (!it) return;
+    const txt = it.titulo + (it.detalle ? ", " + it.detalle.split(" · ")[0] : "");
+    inp.value = txt;
+    elegidos[id] = { lat: it.lat, lon: it.lon, nombre: txt, texto: txt };
+    cerrar();
+    estado("");
+  };
+  inp.addEventListener("input", () => {
+    clearTimeout(t); delete elegidos[id];
+    const q = inp.value.trim();
+    if (q.length < 3 || /^-?\d/.test(q)) { cerrar(); return; }
+    t = setTimeout(async () => {
+      if (ctl) ctl.abort();
+      ctl = new AbortController();
+      try {
+        const c = map.getCenter();
+        const r = await fetch(`${PHOTON}?q=${encodeURIComponent(q)}&limit=8&lat=${c.lat.toFixed(3)}&lon=${c.lng.toFixed(3)}` +
+          `&bbox=-18.3,27.5,4.5,43.9`, { signal: ctl.signal });
+        if (!r.ok) throw new Error();
+        const j = await r.json();
+        items = (j.features || []).filter(f => (f.properties || {}).countrycode === "ES").slice(0, 5)
+          .map(f => ({ ...etiquetaPhoton(f), lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }))
+          .filter(it => it.titulo);
+        if (!items.length) { cerrar(); return; }
+        caja.innerHTML = items.map((it, i) =>
+          `<div data-i="${i}"><b>${esc(it.titulo)}</b>${it.detalle ? `<small>${esc(it.detalle)}</small>` : ""}</div>`).join("");
+        caja.hidden = false; sel = -1;
+      } catch (_) { /* sin sugerencias: Calcular sigue buscando por su cuenta */ }
+    }, 300);
+  });
+  caja.addEventListener("mousedown", ev => { ev.preventDefault(); });          // no pierde el foco antes del clic
+  caja.addEventListener("click", ev => { const d = ev.target.closest("[data-i]"); if (d) elegir(+d.dataset.i); });
+  inp.addEventListener("keydown", ev => {
+    if (caja.hidden) return;
+    if (ev.key === "ArrowDown") { sel = Math.min(items.length - 1, sel + 1); marcar(); ev.preventDefault(); }
+    else if (ev.key === "ArrowUp") { sel = Math.max(0, sel - 1); marcar(); ev.preventDefault(); }
+    else if (ev.key === "Enter" && sel >= 0) { elegir(sel); ev.preventDefault(); ev.stopImmediatePropagation(); }
+    else if (ev.key === "Escape") cerrar();
+  }, true);
+  inp.addEventListener("blur", () => setTimeout(cerrar, 150));
+}
+autocompletar("origen"); autocompletar("destino");                      // origen/destino leídos de un enlace de Google Maps
 async function calcular() {
   const o = $("origen").value.trim(), d = $("destino").value.trim();
   if (!o || !d) { estado("Indica origen y destino.", true); return; }
@@ -447,9 +524,11 @@ async function calcular() {
     estado("Buscando origen y destino…");
     const usaA = !!(datosEnlace && datosEnlace.coordA && o === datosEnlace.origen);
     const usaB = !!(datosEnlace && datosEnlace.coordB && d === datosEnlace.destino);
-    const A = usaA ? { ...datosEnlace.coordA, nombre: o } : await geocodificar(o);
-    if (!usaA && !usaB && !cacheGeo.has(d.toLowerCase())) await pausa(1100);   // Nominatim: máx. 1 petición/s
-    const B = usaB ? { ...datosEnlace.coordB, nombre: d } : await geocodificar(d);
+    const eA = elegido("origen", o), eB = elegido("destino", d);
+    const A = usaA ? { ...datosEnlace.coordA, nombre: o } : eA || await geocodificar(o);
+    const hizoGeoA = !usaA && !eA;
+    if (hizoGeoA && !usaB && !eB && !cacheGeo.has(d.toLowerCase())) await pausa(1100);   // Nominatim: máx. 1 petición/s
+    const B = usaB ? { ...datosEnlace.coordB, nombre: d } : eB || await geocodificar(d);
     estado("Calculando la ruta…");
     const r = await osrm([[A.lon, A.lat], [B.lon, B.lat]], true);
     prepararRuta(A, B, r);
