@@ -2,8 +2,8 @@ name: Actualizar precios y publicar
 
 on:
   schedule:
-    - cron: "7,22,37,52 * * * *"
-  workflow_dispatch:
+    - cron: "7 * * * *"      # cada hora, al minuto 7
+  workflow_dispatch:          # botón "Run workflow"
   push:
     branches: [main]
 
@@ -14,28 +14,23 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   publicar:
     runs-on: ubuntu-latest
-
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
-
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
       - name: Descargar precios del Ministerio
         id: descarga
         continue-on-error: true
         run: python etl/descargar.py --solo-json
-
       - name: Si el Ministerio falla, conservar los últimos datos publicados
         if: steps.descarga.outcome == 'failure'
         run: |
@@ -44,12 +39,8 @@ jobs:
           echo "::warning::El Ministerio no responde; se reutilizan los datos anteriores de $URL"
           curl -fsSL --retry 3 "$URL" -o web/data/gasolineras.json
           test -s web/data/gasolineras.json
-
-      - name: Subir artefacto de Pages
-        uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v3
         with:
           path: web
-
-      - name: Publicar en GitHub Pages
-        id: deploy
+      - id: deploy
         uses: actions/deploy-pages@v4
